@@ -236,7 +236,14 @@ def _task_payload(due_tick: int) -> dict[str, Any]:
     }
 
 
-def _facade(tmp_path: Path, *, ticks_per_day: int = TICKS_PER_DAY) -> SociusEngine:
+def _facade(
+    tmp_path: Path,
+    *,
+    ticks_per_day: int = TICKS_PER_DAY,
+    days_per_year: int = 20,
+    night_start_hour: int = 21,
+    night_end_hour: int = 5,
+) -> SociusEngine:
     fixture = WorldFixture.model_validate(json.loads(WORLD.read_text(encoding="utf-8")))
     adapter = NullAdapter()
     trace = TraceWriter(tmp_path / f"facade-trace-{ticks_per_day}.jsonl")
@@ -249,6 +256,9 @@ def _facade(tmp_path: Path, *, ticks_per_day: int = TICKS_PER_DAY) -> SociusEngi
         session_id="d57:unit",
         enable_planner=False,
         ticks_per_day=ticks_per_day,
+        days_per_year=days_per_year,
+        night_start_hour=night_start_hour,
+        night_end_hour=night_end_hour,
     )
     return SociusEngine(
         settings=Settings(_env_file=None),
@@ -728,4 +738,310 @@ async def test_session_profile_carries_clock_and_rewind_refuses_clock_mismatch_b
             await engine8.rewind(0, session_dir=bundle_dir)
     finally:
         await engine8.close()
+    assert reset_calls == []
+
+
+# --------------------------------------------------------------------------- D96 config
+
+
+def test_d96_settings_defaults_accepted_and_refused_values() -> None:
+    from socius_engine.domain.day_clock import (
+        validate_days_per_year,
+        validate_night_window,
+    )
+
+    defaults = Settings(_env_file=None)
+    assert Settings.model_fields["days_per_year"].default == 20
+    assert Settings.model_fields["night_start_hour"].default == 21
+    assert Settings.model_fields["night_end_hour"].default == 5
+    assert (defaults.days_per_year, defaults.night_start_hour, defaults.night_end_hour) == (
+        20,
+        21,
+        5,
+    )
+    for value in (4, 8, 12, 20, 40, 400):
+        assert validate_days_per_year(value) == value
+        settings = Settings(_env_file=None, days_per_year=value)
+        assert settings.days_per_year == value
+    for value in (0, 3, 5, 401, -4, True, False, "20", 20.0, None):
+        with pytest.raises(ValueError, match="days_per_year"):
+            validate_days_per_year(value)
+        with pytest.raises((ValidationError, ValueError)):
+            Settings(_env_file=None, days_per_year=value)  # type: ignore[arg-type]
+    assert validate_night_window(21, 5) == (21, 5)
+    assert validate_night_window(0, 6) == (0, 6)
+    assert (Settings(_env_file=None, night_start_hour=22).night_start_hour) == 22
+    for start, end in ((5, 5), (-1, 5), (21, 24), (True, 5), ("21", 5)):
+        with pytest.raises(ValueError, match="night"):
+            validate_night_window(start, end)  # type: ignore[arg-type]
+        with pytest.raises((ValidationError, ValueError)):
+            Settings(_env_file=None, night_start_hour=start, night_end_hour=end)  # type: ignore[arg-type]
+
+
+def test_d96_env_and_dotenv_decode_days_per_year_and_night_window(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DAYS_PER_YEAR", "8")
+    monkeypatch.setenv("NIGHT_START_HOUR", "22")
+    monkeypatch.setenv("NIGHT_END_HOUR", "6")
+    settings = Settings(_env_file=None)
+    assert (settings.days_per_year, settings.night_start_hour, settings.night_end_hour) == (
+        8,
+        22,
+        6,
+    )
+    assert Settings(_env_file=None, days_per_year=40).days_per_year == 40
+    for raw in ("true", "3", "5", "401", "abc", "20.0", ""):
+        monkeypatch.setenv("DAYS_PER_YEAR", raw)
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None)
+    monkeypatch.setenv("DAYS_PER_YEAR", "20")
+    for name, raw in (
+        ("NIGHT_START_HOUR", "24"),
+        ("NIGHT_END_HOUR", "-1"),
+        ("NIGHT_START_HOUR", "abc"),
+    ):
+        monkeypatch.setenv(name, raw)
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None)
+    monkeypatch.setenv("NIGHT_START_HOUR", "21")
+    monkeypatch.setenv("NIGHT_END_HOUR", "21")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+    monkeypatch.delenv("DAYS_PER_YEAR", raising=False)
+    monkeypatch.delenv("NIGHT_START_HOUR", raising=False)
+    monkeypatch.delenv("NIGHT_END_HOUR", raising=False)
+    env_file = tmp_path / ".env.d96"
+    env_file.write_text(
+        "DAYS_PER_YEAR=12\nNIGHT_START_HOUR=20\nNIGHT_END_HOUR=6\n", encoding="utf-8"
+    )
+    from_file = Settings(_env_file=env_file)
+    assert (from_file.days_per_year, from_file.night_start_hour, from_file.night_end_hour) == (
+        12,
+        20,
+        6,
+    )
+
+
+async def test_d96_create_engine_refuses_invalid_calendar_before_wiring(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def _forbidden(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("create_engine must validate the calendar before opening roles")
+
+    monkeypatch.setattr(api_engine, "open_role_connections", _forbidden)
+    for bad in (0, 3, 5, 401, True, "20"):
+        with pytest.raises(ValueError, match="days_per_year"):
+            await api_engine.create_engine(
+                settings=Settings(_env_file=None),
+                adapter="null",
+                mock=True,
+                trace_path=tmp_path / "bad-calendar.jsonl",
+                days_per_year=bad,  # type: ignore[arg-type]
+            )
+    for start, end in ((5, 5), (24, 5), (21, -1)):
+        with pytest.raises(ValueError, match="night"):
+            await api_engine.create_engine(
+                settings=Settings(_env_file=None),
+                adapter="null",
+                mock=True,
+                trace_path=tmp_path / "bad-night.jsonl",
+                night_start_hour=start,
+                night_end_hour=end,
+            )
+
+
+async def test_d96_create_engine_wires_calendar_override_or_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(api_engine, "open_role_connections", lambda *a, **k: _FakeRoles())
+    monkeypatch.setattr(api_engine, "GraphRepository", lambda *a, **k: SimpleNamespace())
+    monkeypatch.setattr(api_engine, "Writer", lambda *a, **k: SimpleNamespace())
+
+    from_settings = await api_engine.create_engine(
+        settings=Settings(
+            _env_file=None,
+            batch_size=1,
+            days_per_year=8,
+            night_start_hour=22,
+            night_end_hour=6,
+        ),
+        adapter="null",
+        mock=True,
+        trace_path=tmp_path / "api-calendar-settings.jsonl",
+    )
+    try:
+        assert from_settings.days_per_year == 8
+        assert from_settings.night_start_hour == 22
+        assert from_settings.night_end_hour == 6
+        assert from_settings.clock_config.ticks_per_day == 20
+        assert from_settings.clock_config.days_per_year == 8
+        profile = from_settings._profile_snapshot()
+        assert (
+            profile["days_per_year"],
+            profile["night_start_hour"],
+            profile["night_end_hour"],
+        ) == (
+            8,
+            22,
+            6,
+        )
+    finally:
+        await from_settings.close()
+
+    override = await api_engine.create_engine(
+        settings=Settings(
+            _env_file=None,
+            batch_size=1,
+            days_per_year=8,
+            night_start_hour=22,
+            night_end_hour=6,
+        ),
+        adapter="null",
+        mock=True,
+        trace_path=tmp_path / "api-calendar-override.jsonl",
+        days_per_year=40,
+        night_start_hour=23,
+        night_end_hour=4,
+    )
+    try:
+        assert override.tick_engine.days_per_year == 40
+        assert override.clock_config.days_per_year == 40
+        assert override.clock_config.night_start_hour == 23
+        assert override.clock_config.night_end_hour == 4
+    finally:
+        await override.close()
+
+
+def test_d96_cli_run_exposes_and_validates_days_per_year(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    help_result = RUNNER.invoke(app, ["run", "--help"])
+    assert help_result.exit_code == 0
+    assert "--days-per-year" in help_result.output
+    assert "--night-start-hour" in help_result.output
+    assert "--night-end-hour" in help_result.output
+
+    def _forbidden(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("CLI must validate the calendar before opening roles")
+
+    monkeypatch.setattr(cli_run, "open_role_connections", _forbidden)
+    bad = RUNNER.invoke(
+        app,
+        [
+            "run",
+            "--mock",
+            "--ticks",
+            "0",
+            "--out",
+            str(tmp_path / "out"),
+            "--days-per-year",
+            "5",
+        ],
+    )
+    assert bad.exit_code != 0
+    assert "days_per_year" in bad.output
+    bad_night = RUNNER.invoke(
+        app,
+        [
+            "run",
+            "--mock",
+            "--ticks",
+            "0",
+            "--out",
+            str(tmp_path / "out"),
+            "--night-start-hour",
+            "21",
+            "--night-end-hour",
+            "21",
+        ],
+    )
+    assert bad_night.exit_code != 0
+    assert "night" in bad_night.output
+
+    monkeypatch.setattr(cli_run, "open_role_connections", lambda *a, **k: _FakeRoles())
+    monkeypatch.setattr(cli_run, "GraphRepository", lambda *a, **k: SimpleNamespace())
+    monkeypatch.setattr(cli_run, "Writer", lambda *a, **k: SimpleNamespace())
+    captured: dict[str, Any] = {}
+    original_engine = cli_run.TickEngine
+
+    class _SpyEngine(original_engine):
+        def __init__(self, **kwargs: Any) -> None:
+            captured["days_per_year"] = kwargs.get("days_per_year")
+            captured["night_start_hour"] = kwargs.get("night_start_hour")
+            captured["night_end_hour"] = kwargs.get("night_end_hour")
+            super().__init__(**kwargs)
+
+    monkeypatch.setattr(cli_run, "TickEngine", _SpyEngine)
+    ok = RUNNER.invoke(
+        app,
+        [
+            "run",
+            "--mock",
+            "--ticks",
+            "0",
+            "--out",
+            str(tmp_path / "out"),
+            "--days-per-year",
+            "40",
+            "--night-start-hour",
+            "22",
+            "--night-end-hour",
+            "6",
+        ],
+    )
+    assert ok.exit_code == 0, ok.output
+    assert captured == {
+        "days_per_year": 40,
+        "night_start_hour": 22,
+        "night_end_hour": 6,
+    }
+
+
+async def test_d96_session_profile_pins_calendar_and_rewind_refuses_mismatch_before_reset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = _facade(
+        tmp_path / "calendar",
+        ticks_per_day=8,
+        days_per_year=4,
+        night_start_hour=22,
+        night_end_hour=6,
+    )
+    try:
+        await engine.step()
+        bundle_dir = tmp_path / "calendar-bundle"
+        await engine.save_session(bundle_dir)
+        manifest = json.loads((bundle_dir / MANIFEST_FILE).read_text(encoding="utf-8"))
+        assert manifest["profile"]["days_per_year"] == 4
+        assert manifest["profile"]["night_start_hour"] == 22
+        assert manifest["profile"]["night_end_hour"] == 6
+    finally:
+        await engine.close()
+
+    reset_calls: list[str] = []
+
+    async def _spy_reset(*args: Any, **kwargs: Any) -> None:
+        reset_calls.append("reset")
+        raise AssertionError("rewind must refuse the calendar mismatch before any world reset")
+
+    monkeypatch.setattr(api_engine, "reset_world", _spy_reset)
+
+    for kwargs, match in (
+        ({"days_per_year": 8}, "days_per_year"),
+        ({"night_start_hour": 23, "night_end_hour": 6}, "night"),
+        ({"night_start_hour": 22, "night_end_hour": 5}, "night"),
+    ):
+        mismatched = _facade(
+            tmp_path / f"calendar-mismatch-{match}-{len(reset_calls)}",
+            ticks_per_day=8,
+            days_per_year=kwargs.get("days_per_year", 4),
+            night_start_hour=kwargs.get("night_start_hour", 22),
+            night_end_hour=kwargs.get("night_end_hour", 6),
+        )
+        try:
+            with pytest.raises(SessionError, match=match):
+                await mismatched.rewind(0, session_dir=bundle_dir)
+        finally:
+            await mismatched.close()
     assert reset_calls == []

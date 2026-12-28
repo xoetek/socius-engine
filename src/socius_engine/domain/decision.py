@@ -552,6 +552,24 @@ class TickReport(BaseModel):
     degraded: bool = False
     # D57: configured day length carried as observability; excluded from deterministic_digest().
     ticks_per_day: int = 20
+    # D96: read-only logical clock view derived from tick + clock config. Each field is
+    # observability, excluded from the digest.
+    # D96: clock day. Observability, excluded from the digest.
+    day: int = 1
+    # D96: clock year. Observability, excluded from the digest.
+    year: int = 1
+    # D96: clock day of year. Observability, excluded from the digest.
+    day_of_year: int = 1
+    # D96: clock season. Observability, excluded from the digest.
+    season: str = "wiosna"
+    # D96: clock holiday. Observability, excluded from the digest.
+    holiday: str | None = None
+    # D96: clock day phase. Observability, excluded from the digest.
+    phase: str = "rano"
+    # D96: clock hour of day. Observability, excluded from the digest.
+    hour_of_day: int = 0
+    # D96: clock night flag. Observability, excluded from the digest.
+    is_night: bool = False
     rng_seed: int
     graph_version_before: int
     graph_version_after: int | None = None
@@ -637,6 +655,15 @@ class TickReport(BaseModel):
                 "commit_tx_id": True,
                 # Observability, like stage_ms; day boundaries/planner keys still move the digest.
                 "ticks_per_day": True,
+                # D96: read-only clock view fields are observability, not replay state.
+                "day": True,
+                "year": True,
+                "day_of_year": True,
+                "season": True,
+                "holiday": True,
+                "phase": True,
+                "hour_of_day": True,
+                "is_night": True,
                 "recorded_digest": True,
                 # The diagnostics sub-model is excluded as one unit: any field added to
                 # TurnDiagnostics is excluded automatically (no hand-maintained nested name list).

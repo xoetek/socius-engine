@@ -503,3 +503,35 @@ def test_daily_plan_params_contract():
     generated = plan_daily_task(0, 1, "kael", refs)
     assert generated is not None
     assert generated.params(0)["due_tick"] == 19
+
+
+def test_d96_calendar_constants_leave_existing_default_clock_unchanged():
+    from socius_engine.domain.day_clock import (
+        ADULT_AGE_YEARS,
+        DAYS_PER_YEAR,
+        ELDER_AGE_YEARS,
+        HOLIDAYS,
+        MAX_DAYS_PER_YEAR,
+        MIN_DAYS_PER_YEAR,
+        NIGHT_END_HOUR,
+        NIGHT_START_HOUR,
+        SEASONS,
+        clock_for,
+        day_end_tick,
+    )
+
+    assert DAYS_PER_YEAR == 20
+    assert (MIN_DAYS_PER_YEAR, MAX_DAYS_PER_YEAR) == (4, 400)
+    assert SEASONS == ("wiosna", "lato", "jesien", "zima")
+    assert (NIGHT_START_HOUR, NIGHT_END_HOUR) == (21, 5)
+    assert (ADULT_AGE_YEARS, ELDER_AGE_YEARS) == (16, 55)
+    assert "boze_narodzenie" in HOLIDAYS
+    # Existing D44 defaults stay byte-identical at 20 ticks/day.
+    for tick, day, phase, window in _TABLE:
+        assert day_for(tick) == day
+        assert phase_for(tick) == phase
+        assert phase_window(tick) == window
+    assert day_end_tick(1) == 19
+    assert day_end_tick(2) == 39
+    view = clock_for(0)
+    assert (view.day, view.phase) == (day_for(0), phase_for(0))

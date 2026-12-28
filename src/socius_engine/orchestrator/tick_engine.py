@@ -26,7 +26,14 @@ from ..domain import (
     TickReport,
 )
 from ..domain.day_clock import (
+    DAYS_PER_YEAR,
+    NIGHT_END_HOUR,
+    NIGHT_START_HOUR,
     TICKS_PER_DAY,
+    ClockConfig,
+    clock_for,
+    validate_days_per_year,
+    validate_night_window,
     validate_ticks_per_day,
 )
 from ..domain.ontology import is_player_key
@@ -130,9 +137,23 @@ class TickEngine(
         interactive: bool = False,
         interactive_system2_every: int | None = None,
         ticks_per_day: int = TICKS_PER_DAY,
+        days_per_year: int = DAYS_PER_YEAR,
+        night_start_hour: int = NIGHT_START_HOUR,
+        night_end_hour: int = NIGHT_END_HOUR,
     ) -> None:
         # D57: validate the configurable day clock fail-closed before any state is built.
         self.ticks_per_day = validate_ticks_per_day(ticks_per_day)
+        # D96: validate the logical calendar + night window before any state is built.
+        self.days_per_year = validate_days_per_year(days_per_year)
+        self.night_start_hour, self.night_end_hour = validate_night_window(
+            night_start_hour, night_end_hour
+        )
+        self.clock_config = ClockConfig(
+            ticks_per_day=self.ticks_per_day,
+            days_per_year=self.days_per_year,
+            night_start_hour=self.night_start_hour,
+            night_end_hour=self.night_end_hour,
+        )
         if interactive_system2_every is not None and (
             isinstance(interactive_system2_every, bool)
             or not isinstance(interactive_system2_every, int)
@@ -678,6 +699,7 @@ class TickEngine(
         _mark_stage("dispatch")
         tick_duration_ms = monotonic_ms() - t0
         degraded = any(r.degraded for r in reports) or dispatch_failures > 0
+        clock = clock_for(tick_id, self.clock_config)
 
         report = TickReport(
             session_id=self.session_id,
@@ -685,6 +707,14 @@ class TickEngine(
             status="COMMIT",
             degraded=degraded,
             ticks_per_day=self.ticks_per_day,
+            day=clock.day,
+            year=clock.year,
+            day_of_year=clock.day_of_year,
+            season=clock.season,
+            holiday=clock.holiday,
+            phase=clock.phase,
+            hour_of_day=clock.hour_of_day,
+            is_night=clock.is_night,
             rng_seed=rng_seed,
             graph_version_before=graph_version_before,
             graph_version_after=graph_version_after,

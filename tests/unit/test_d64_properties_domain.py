@@ -51,6 +51,7 @@ from socius_engine.domain.settlement import Debt, payment_for, resolve_give_reci
 from socius_engine.simulation.rng import derive_seed, make_rng
 
 _VALID_TPD = st.integers(min_value=4, max_value=240).filter(lambda value: value % 4 == 0)
+_VALID_DPY = st.integers(min_value=4, max_value=400).filter(lambda value: value % 4 == 0)
 _AGENT_NAMES = ("kael", "barris", "marta", "ilse")
 _LOCATION_NAMES = ("karczma", "rynek", "las")
 _FIXTURE_REFS = st.fixed_dictionaries(
@@ -427,6 +428,57 @@ def test_day_clock_rejects_invalid_ticks_per_day_with_value_error(tpd: object) -
 
 @settings(derandomize=True, database=None, deadline=None, max_examples=80)
 @given(
+    tpd=_VALID_TPD,
+    dpy=_VALID_DPY,
+    tick=st.integers(min_value=0, max_value=100_000),
+)
+def test_calendar_year_day_of_year_and_season_invariants(tpd: int, dpy: int, tick: int) -> None:
+    """INV-CLOCK-5: for valid day/year lengths and any non-negative tick, year_for >= 1,
+    1 <= day_of_year <= days_per_year, season_for is one of SEASONS in a four-equal-quarter
+    mapping, ``(year-1)*dpy + day_of_year == day_for``, and one year later moves exactly one
+    year forward with the same day-of-year."""
+    from socius_engine.domain.day_clock import (
+        SEASONS,
+        day_of_year,
+        season_for,
+        validate_days_per_year,
+        year_for,
+    )
+
+    assert validate_days_per_year(dpy) == dpy
+    year = year_for(tick, ticks_per_day=tpd, days_per_year=dpy)
+    doy = day_of_year(tick, ticks_per_day=tpd, days_per_year=dpy)
+    season = season_for(tick, ticks_per_day=tpd, days_per_year=dpy)
+    assert year >= 1
+    assert 1 <= doy <= dpy
+    assert season in SEASONS
+    assert season == SEASONS[(doy - 1) // (dpy // 4)]
+    assert (year - 1) * dpy + doy == day_for(tick, ticks_per_day=tpd)
+    year_ticks = dpy * tpd
+    assert year_for(tick + year_ticks, ticks_per_day=tpd, days_per_year=dpy) == year + 1
+    assert day_of_year(tick + year_ticks, ticks_per_day=tpd, days_per_year=dpy) == doy
+    assert season_for(tick + year_ticks, ticks_per_day=tpd, days_per_year=dpy) == season
+
+
+@settings(derandomize=True, database=None, deadline=None, max_examples=80)
+@given(tick=st.integers(min_value=0, max_value=10_000), tpd=_VALID_TPD)
+def test_calendar_hour_and_night_are_total(tick: int, tpd: int) -> None:
+    """INV-CLOCK-6: hour_of_day is always an int in 0..23, periodic within a day, and
+    is_night returns a bool for every valid tick/config (including midnight-wrapping windows)."""
+    from socius_engine.domain.day_clock import hour_of_day, is_night
+
+    hour = hour_of_day(tick, ticks_per_day=tpd)
+    assert isinstance(hour, int) and not isinstance(hour, bool)
+    assert 0 <= hour <= 23
+    assert hour_of_day(tick + tpd, ticks_per_day=tpd) == hour
+    for start, end in ((21, 5), (0, 6), (22, 3)):
+        assert isinstance(
+            is_night(tick, ticks_per_day=tpd, night_start_hour=start, night_end_hour=end), bool
+        )
+
+
+@settings(derandomize=True, database=None, deadline=None, max_examples=80)
+@given(
     session_seed=st.integers(min_value=-1_000_000, max_value=1_000_000),
     day=st.integers(min_value=1, max_value=50),
     agent=st.sampled_from(_AGENT_NAMES),
@@ -762,8 +814,21 @@ _DIAGNOSTIC_STRATEGIES = {
 @given(data=st.data())
 def test_digest_ignores_wall_clock_trace_and_tick_observability(data: st.DataObject) -> None:
     """INV-DIGEST-1: ``deterministic_digest`` is invariant to started_at, finished_at,
-    trace_id, tick_duration_ms, stage_ms, conflicts, commit_tx_id, ticks_per_day,
+    trace_id, tick_duration_ms, stage_ms, conflicts, commit_tx_id, ticks_per_day, the D96
+    clock-view fields (day, year, day_of_year, season, holiday, phase, hour_of_day, is_night),
     recorded_digest, arrival_errors, batch_ids and commands[*].issued_at."""
+    clock_fields = (
+        "day",
+        "year",
+        "day_of_year",
+        "season",
+        "holiday",
+        "phase",
+        "hour_of_day",
+        "is_night",
+    )
+    for field in clock_fields:
+        assert field in TickReport.model_fields, field
     mutations = [
         ("started_at", _DATETIMES, _set_field("started_at")),
         ("finished_at", _DATETIMES, _set_field("finished_at")),
@@ -785,6 +850,26 @@ def test_digest_ignores_wall_clock_trace_and_tick_observability(data: st.DataObj
             _set_field("commit_tx_id"),
         ),
         ("ticks_per_day", _VALID_TPD, _set_field("ticks_per_day")),
+        ("day", st.integers(min_value=1, max_value=10_000), _set_field("day")),
+        ("year", st.integers(min_value=1, max_value=10_000), _set_field("year")),
+        ("day_of_year", st.integers(min_value=1, max_value=400), _set_field("day_of_year")),
+        (
+            "season",
+            st.sampled_from(["wiosna", "lato", "jesien", "zima"]),
+            _set_field("season"),
+        ),
+        (
+            "holiday",
+            st.one_of(st.none(), st.sampled_from(["boze_narodzenie"])),
+            _set_field("holiday"),
+        ),
+        (
+            "phase",
+            st.sampled_from(["rano", "poludnie", "wieczor", "noc"]),
+            _set_field("phase"),
+        ),
+        ("hour_of_day", st.integers(min_value=0, max_value=23), _set_field("hour_of_day")),
+        ("is_night", st.booleans(), _set_field("is_night")),
         ("recorded_digest", st.one_of(st.none(), _SHA256), _set_field("recorded_digest")),
         ("arrival_errors", st.integers(min_value=0, max_value=100), _set_field("arrival_errors")),
         (

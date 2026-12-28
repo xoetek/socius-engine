@@ -18,7 +18,11 @@ from ...api.mock import AgentMockInference
 from ...api.session import session_trace_path, validate_session_id
 from ...config import get_settings
 from ...domain import TickReport
-from ...domain.day_clock import validate_ticks_per_day
+from ...domain.day_clock import (
+    validate_days_per_year,
+    validate_night_window,
+    validate_ticks_per_day,
+)
 from ...graph import GraphRAGRetriever, GraphRepository, Writer, open_role_connections
 from ...inference import build_inference
 from ...orchestrator import (
@@ -83,6 +87,23 @@ def run(
             "Ticks per world day (4..240, divisible by 4; default: settings.ticks_per_day = 20)."
         ),
     ),
+    days_per_year: int | None = typer.Option(
+        None,
+        "--days-per-year",
+        help=(
+            "Days per calendar year (4..400, divisible by 4; default: settings.days_per_year = 20)."
+        ),
+    ),
+    night_start_hour: int | None = typer.Option(
+        None,
+        "--night-start-hour",
+        help="Night window start hour in 0..23 (inclusive; default: settings = 21).",
+    ),
+    night_end_hour: int | None = typer.Option(
+        None,
+        "--night-end-hour",
+        help="Night window end hour in 0..23 (exclusive; default: settings = 5).",
+    ),
 ) -> None:
     """Run the tick loop, commit every ACTIVE turn, and write a JSONL trace."""
     try:
@@ -97,6 +118,21 @@ def run(
         resolved_ticks_per_day = validate_ticks_per_day(resolved_ticks_per_day)
     except ValueError as exc:
         raise SystemExit(f"--ticks-per-day must be valid: {exc}") from exc
+    resolved_days_per_year = settings.days_per_year if days_per_year is None else days_per_year
+    try:
+        resolved_days_per_year = validate_days_per_year(resolved_days_per_year)
+    except ValueError as exc:
+        raise SystemExit(f"--days-per-year must be valid: {exc}") from exc
+    resolved_night_start = (
+        settings.night_start_hour if night_start_hour is None else night_start_hour
+    )
+    resolved_night_end = settings.night_end_hour if night_end_hour is None else night_end_hour
+    try:
+        resolved_night_start, resolved_night_end = validate_night_window(
+            resolved_night_start, resolved_night_end
+        )
+    except ValueError as exc:
+        raise SystemExit(f"--night-start-hour/--night-end-hour must be valid: {exc}") from exc
     effective_batch_size = settings.batch_size if batch_size is None else batch_size
     if effective_batch_size < 1:
         raise SystemExit("--batch-size must be >= 1 (1 = serial)")
@@ -193,6 +229,9 @@ def run(
                 batcher=batcher,
                 synthesizer=synthesizer,
                 ticks_per_day=resolved_ticks_per_day,
+                days_per_year=resolved_days_per_year,
+                night_start_hour=resolved_night_start,
+                night_end_hour=resolved_night_end,
             )
             await env.initialize_world(fixture.model_dump(mode="json", by_alias=True), seed=seed)
             reports = await engine.run(0, ticks)

@@ -78,7 +78,16 @@ from ..domain import (
     TickReport,
     WorldFixture,
 )
-from ..domain.day_clock import TICKS_PER_DAY, validate_ticks_per_day
+from ..domain.day_clock import (
+    DAYS_PER_YEAR,
+    NIGHT_END_HOUR,
+    NIGHT_START_HOUR,
+    TICKS_PER_DAY,
+    ClockConfig,
+    validate_days_per_year,
+    validate_night_window,
+    validate_ticks_per_day,
+)
 from ..graph import (
     GraphRAGRetriever,
     GraphRepository,
@@ -361,6 +370,26 @@ class SociusEngine:
     def ticks_per_day(self) -> int:
         """Configured day-clock length (single source of truth: the :class:`TickEngine`)."""
         return self._tick_engine.ticks_per_day
+
+    @property
+    def days_per_year(self) -> int:
+        """Configured calendar year length (D96, single source of truth: the TickEngine)."""
+        return self._tick_engine.days_per_year
+
+    @property
+    def night_start_hour(self) -> int:
+        """Configured night-window start hour (D96, inclusive)."""
+        return self._tick_engine.night_start_hour
+
+    @property
+    def night_end_hour(self) -> int:
+        """Configured night-window end hour (D96, exclusive)."""
+        return self._tick_engine.night_end_hour
+
+    @property
+    def clock_config(self) -> ClockConfig:
+        """Read-only logical clock configuration shared by reports and host views (D96)."""
+        return self._tick_engine.clock_config
 
     @property
     def interactive(self) -> bool:
@@ -1103,6 +1132,9 @@ class SociusEngine:
             "max_context_tokens": self.settings.max_context_tokens,
             "capture_rejections": self.settings.capture_rejections,
             "ticks_per_day": self.ticks_per_day,
+            "days_per_year": self.days_per_year,
+            "night_start_hour": self.night_start_hour,
+            "night_end_hour": self.night_end_hour,
         }
 
     async def save_session(self, directory: Path | str) -> Path:
@@ -1192,6 +1224,19 @@ class SociusEngine:
             raise SessionError(
                 f"session ticks_per_day {saved_ticks_per_day!r} does not match the engine "
                 f"ticks_per_day {self.ticks_per_day}"
+            )
+        saved_days_per_year = manifest.profile.get("days_per_year", DAYS_PER_YEAR)
+        if saved_days_per_year != self.days_per_year:
+            raise SessionError(
+                f"session days_per_year {saved_days_per_year!r} does not match the engine "
+                f"days_per_year {self.days_per_year}"
+            )
+        saved_night_start = manifest.profile.get("night_start_hour", NIGHT_START_HOUR)
+        saved_night_end = manifest.profile.get("night_end_hour", NIGHT_END_HOUR)
+        if (saved_night_start, saved_night_end) != (self.night_start_hour, self.night_end_hour):
+            raise SessionError(
+                f"session night window {(saved_night_start, saved_night_end)!r} does not match "
+                f"the engine night window {(self.night_start_hour, self.night_end_hour)!r}"
             )
         if manifest.profile != self._profile_snapshot():
             raise SessionError("session profile does not match the current engine profile")
@@ -1441,6 +1486,9 @@ async def create_engine(
     interactive: bool | None = None,
     interactive_system2_every: int | None = None,
     ticks_per_day: int | None = None,
+    days_per_year: int | None = None,
+    night_start_hour: int | None = None,
+    night_end_hour: int | None = None,
     max_pending_external_events: int = DEFAULT_MAX_PENDING_EXTERNAL_EVENTS,
 ) -> SociusEngine:
     """Construct a wired :class:`SociusEngine` (same wiring as ``socius run --mock``).
@@ -1453,6 +1501,19 @@ async def create_engine(
     # D57: resolve and validate the day clock early, before anything is constructed.
     resolved_ticks_per_day = validate_ticks_per_day(
         resolved_settings.ticks_per_day if ticks_per_day is None else ticks_per_day
+    )
+    # D96: resolve and validate the calendar + night window before any wiring.
+    resolved_days_per_year = validate_days_per_year(
+        resolved_settings.days_per_year if days_per_year is None else days_per_year
+    )
+    resolved_night_start = (
+        resolved_settings.night_start_hour if night_start_hour is None else night_start_hour
+    )
+    resolved_night_end = (
+        resolved_settings.night_end_hour if night_end_hour is None else night_end_hour
+    )
+    resolved_night_start, resolved_night_end = validate_night_window(
+        resolved_night_start, resolved_night_end
     )
     resolved_fixture = _resolve_fixture(fixture, scenario=scenario, seed=seed)
     adapter_spec: str | BaseEnvironmentAdapter | object = (
@@ -1588,6 +1649,9 @@ async def create_engine(
             interactive=resolved_interactive,
             interactive_system2_every=resolved_throttle,
             ticks_per_day=resolved_ticks_per_day,
+            days_per_year=resolved_days_per_year,
+            night_start_hour=resolved_night_start,
+            night_end_hour=resolved_night_end,
         )
         await resolved_adapter.initialize_world(
             resolved_fixture.model_dump(mode="json", by_alias=True), seed=seed

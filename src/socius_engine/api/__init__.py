@@ -31,6 +31,11 @@ What is pinned by :data:`__all__`
 - **Report/decision types**: :class:`TickReport`, :class:`AgentTurnReport`,
   :class:`DispatchCommand`, :class:`AgentDecision`, :class:`ExternalEventRecord`,
   :class:`ExternalEventReceipt`, :class:`AdapterFailure`.
+- **Logical clock view (D96)**: :class:`ClockConfig`, :class:`ClockView`, :func:`clock_for`
+  and the pure derived calendar/night/age helpers (:func:`year_for`, :func:`day_of_year`,
+  :func:`season_for`, :func:`hour_of_day`, :func:`is_night`, :func:`holiday_for`,
+  :func:`age_days`, :func:`life_stage_for`, :func:`validate_days_per_year`,
+  :func:`validate_night_window`).
 - **Multi-client fan-out, ingress, sessions and bindings (D58)**: :class:`TraceView`,
   :class:`TraceCursor`, :class:`TraceViewPage`, :class:`WorldStateSnapshot` and
   :class:`TraceViewError` for the cursor-based read-only view over the session trace JSONL;
@@ -81,6 +86,21 @@ from ..domain import (
     PlayerReceipt,
     PlayerTurn,
     TickReport,
+)
+from ..domain.day_clock import (
+    ClockConfig,
+    ClockView,
+    age_days,
+    clock_for,
+    day_of_year,
+    holiday_for,
+    hour_of_day,
+    is_night,
+    life_stage_for,
+    season_for,
+    validate_days_per_year,
+    validate_night_window,
+    year_for,
 )
 from ..simulation import (
     ADAPTER_PROTOCOL_VERSION,
@@ -143,6 +163,19 @@ __all__ = [
     "TraceViewError",
     "TraceViewPage",
     "WorldStateSnapshot",
+    "ClockConfig",
+    "ClockView",
+    "clock_for",
+    "validate_days_per_year",
+    "validate_night_window",
+    "year_for",
+    "day_of_year",
+    "season_for",
+    "hour_of_day",
+    "is_night",
+    "holiday_for",
+    "age_days",
+    "life_stage_for",
     "ExternalEventReceipt",
     "IngressReason",
     "IngressStatus",
