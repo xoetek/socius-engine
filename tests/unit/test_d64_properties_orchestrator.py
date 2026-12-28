@@ -513,6 +513,15 @@ def test_envelope_normalisation_is_idempotent_and_key_closed(
         working, _ = _ref_effective_action(raw_action, action_type)
         for key in working:
             if key not in fields:
+                # D95: an action-level dialogue on a non-SPEAK_TO action is hoisted onto the
+                # decision-level dialogue when the destination is empty/blank; otherwise dropped.
+                if (
+                    key == "dialogue"
+                    and action_type != "SPEAK_TO"
+                    and not _non_empty_text(payload.get("dialogue"))
+                    and _non_empty_text(working.get(key))
+                ):
+                    continue
                 name = f"action.{key}"
                 expected_histogram[name] = expected_histogram.get(name, 0) + 1
         kept = cleaned.get("action")
@@ -568,6 +577,9 @@ def test_envelope_normalisation_value_preserving_and_hoist_semantics(
         kept = cleaned["action"]
         assert isinstance(kept, dict)
         working_fields = {k: v for k, v in working.items() if k in fields}
+        stray_action_dialogue = (
+            working.get("dialogue") if action_type != "SPEAK_TO" and "dialogue" in working else None
+        )
         for key, value in working_fields.items():
             if key == "tone" and action_type == "SPEAK_TO" and value not in _SPEAK_TONES:
                 continue
@@ -581,6 +593,18 @@ def test_envelope_normalisation_value_preserving_and_hoist_semantics(
         for field in ("rationale", "dialogue"):
             decision_in = payload.get(field)
             decision_nonempty = _non_empty_text(decision_in)
+            if field == "dialogue" and action_type != "SPEAK_TO":
+                action_value = stray_action_dialogue
+                action_nonempty = _non_empty_text(action_value)
+                action_to_decision = not decision_nonempty and action_nonempty
+                if action_to_decision:
+                    expected_hoisted["dialogue"] = expected_hoisted.get("dialogue", 0) + 1
+                    assert cleaned.get("dialogue") == action_value
+                else:
+                    assert cleaned.get("dialogue") == decision_in
+                    assert ("dialogue" in cleaned) == ("dialogue" in payload)
+                assert "dialogue" not in kept
+                continue
             action_present = field in working_fields
             action_value = working_fields.get(field)
             action_nonempty = _non_empty_text(action_value)
@@ -591,7 +615,18 @@ def test_envelope_normalisation_value_preserving_and_hoist_semantics(
                 expected_hoisted[field] = expected_hoisted.get(field, 0) + 1
                 assert cleaned.get(field) == action_value
             else:
-                assert cleaned.get(field) == decision_in
+                override = (
+                    field == "dialogue"
+                    and action_type == "SPEAK_TO"
+                    and action_nonempty
+                    and decision_nonempty
+                    and decision_in != action_value
+                )
+                if override:
+                    assert cleaned.get(field) == action_value
+                    assert counters.get("dialogue_overridden", 0) == 1
+                else:
+                    assert cleaned.get(field) == decision_in
                 assert (field in cleaned) == (field in payload)
 
             if action_nonempty:
@@ -641,7 +676,7 @@ def test_envelope_normalisation_value_preserving_and_hoist_semantics(
 
     assert hoisted == expected_hoisted
     assert aliased == expected_aliased
-    assert set(counters) <= {"tone_unknown"}
+    assert set(counters) <= {"tone_unknown", "dialogue_overridden"}
 
 
 _TONE_CASES = st.sampled_from(

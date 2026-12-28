@@ -601,6 +601,57 @@ class ContextBuilder:
         return result
 
     @classmethod
+    def resolve_display_target(
+        cls,
+        candidate: str,
+        *,
+        agent_key: str,
+        ctx: GraphContext,
+        agent_directory: Mapping[str, str] | None = None,
+    ) -> str | None:
+        """D95-D3.3: resolve a display name/claim used as a target to its unique visible key.
+
+        Uses the D93 observer-scoped name map over the prompt-admitted Agent/Player nodes. The
+        neutral placeholder, self, unknown candidates and ambiguous matches (two visible nodes
+        sharing a display) all return ``None`` so the caller keeps the typed refusal. An Agent
+        resolves to ``a:<key>`` and a Player to its verbatim ``player:<id>`` key.
+        """
+        raw = str(candidate or "").strip()
+        if not raw:
+            return None
+        admitted = cls._admission_map(ctx, agent_key)
+        nodes = [node for node in ctx.nodes if not admitted or node.key in admitted]
+        visible_keys = {node.key for node in nodes}
+        edges = [
+            edge
+            for edge in ctx.edges
+            if edge.source in visible_keys and edge.target in visible_keys
+        ]
+        names = cls._observer_name_map(agent_key, nodes, edges, ctx.tick, agent_directory)
+        self_key = cls._normalise_agent_key(agent_key)
+        needle = raw.casefold()
+        stripped = raw[2:] if raw[:2] in {"a:", "l:", "i:", "t:"} else raw
+        needle_stripped = stripped.casefold()
+        matches: set[str] = set()
+        for node in nodes:
+            if node.label not in {"Agent", "Player"}:
+                continue
+            norm = cls._normalise_agent_key(node.key)
+            if norm == self_key:
+                continue
+            display = names.get(norm)
+            if display is None:
+                display = names.get(f"a:{norm}")
+            if not isinstance(display, str) or not display.strip():
+                continue
+            shown = display.strip()
+            if shown == PLACEHOLDER_UNKNOWN_AGENT or shown.casefold() == norm.casefold():
+                continue
+            if needle == shown.casefold() or needle_stripped == shown.casefold():
+                matches.add(str(node.key) if is_player_key(node.key) else f"a:{node.key}")
+        return next(iter(matches)) if len(matches) == 1 else None
+
+    @classmethod
     def _redactor(
         cls,
         nodes: Sequence[GraphNode],

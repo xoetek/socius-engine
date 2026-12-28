@@ -92,7 +92,10 @@ class TickTurnMixin(_TickEngineBase):
         return report, command, decision_out
 
     async def _ingest_speech_stimuli(
-        self, tick_id: int, commands: Sequence[DispatchCommand]
+        self,
+        tick_id: int,
+        commands: Sequence[DispatchCommand],
+        reports: Sequence[AgentTurnReport] = (),
     ) -> None:
         """Enqueue next-tick stimuli for committed speech and improvised acts (D46-T1, D51 I4).
 
@@ -100,6 +103,11 @@ class TickTurnMixin(_TickEngineBase):
         are the listeners + witnesses read from the committed Event's ``PARTICIPATED_IN`` edges
         (speaker excluded). A failed read falls back to the named target and records a
         diagnostic.
+
+        ``dialogue`` on any action (D95-D2.3): each committed appended speech write recorded in
+        ``report.diagnostics.appended_speech`` enqueues the same ``AGENT_SPEECH`` stimulus for its
+        listener + co-located witnesses, read from the committed T2 Event (speaker excluded; a
+        failed read falls back to no targets and records a diagnostic).
 
         ``IMPROVISE`` (D51 I4): one ``OBJECT_INTERACTION`` stimulus per committed ``action`` Event
         for its co-located witnesses (actor excluded, no named-target fallback). The deterministic
@@ -185,6 +193,49 @@ class TickTurnMixin(_TickEngineBase):
                         actor_id=actor,
                         target_ids=targets,
                         payload={"summary": f"{actor}: {action.what}"[:200]},
+                    )
+                )
+        # D95-D2.3: appended dialogue-on-action speech writes wake their listener + witnesses
+        # like a SPEAK_TO; the committed T2 Event's PARTICIPATED_IN edges are the participant set.
+        for report in reports:
+            appended = getattr(report.diagnostics, "appended_speech", None) or {}
+            if not appended:
+                continue
+            speaker = strip_handle(report.agent_id)
+            for event_key in sorted(appended):
+                spoken = str(appended[event_key] or "")
+                try:
+                    reader = getattr(self.repository, "event_participants", None)
+                    if not callable(reader):
+                        raise AttributeError("repository.event_participants is unavailable")
+                    participants = list(await reader(event_key, speaker_key=speaker))
+                except Exception as exc:
+                    self.stimulus_errors.append(f"{tick_id}: {speaker}: {exc!r}")
+                    participants = []
+                targets = tuple(
+                    sorted(
+                        {
+                            strip_handle(str(participant))
+                            for participant in participants
+                            if str(participant)
+                            and strip_handle(str(participant))
+                            and strip_handle(str(participant)) != speaker
+                        }
+                    )
+                )
+                seed = derive_seed(self.session_seed, tick_id, f"stimulus:{event_key}")
+                event_id = UUID(int=(seed << 64) | seed, version=4)
+                self.event_queue.ingest(
+                    ObservationEvent(
+                        event_id=event_id,
+                        session_id=self.session_id,
+                        tick_id=tick_id + 1,
+                        occurred_at=utc_now(),
+                        kind="AGENT_SPEECH",
+                        source="adapter",
+                        actor_id=speaker,
+                        target_ids=targets,
+                        payload={"summary": spoken[:200]},
                     )
                 )
 

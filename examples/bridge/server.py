@@ -1078,6 +1078,8 @@ class DemoBridge:
         max_tokens: int = 0,
         token_counter: _TokenCounter | None = None,
         session_dir: Path | str | None = None,
+        capture_rejections: bool = False,
+        rejection_excerpt_chars: int = 2048,
     ) -> None:
         if mode not in ("live", "replay"):
             raise ValueError("mode must be 'live' or 'replay'")
@@ -1085,12 +1087,18 @@ class DemoBridge:
             raise ValueError("max_wall_minutes must be >= 0 (0 = unlimited)")
         if max_tokens < 0:
             raise ValueError("max_tokens must be >= 0 (0 = unlimited)")
+        if not 0 <= int(rejection_excerpt_chars) <= 8192:
+            raise ValueError("rejection_excerpt_chars must be in 0..8192")
         self.mode = mode
         self.trace_path = Path(trace_path)
         self.session_id = session_id
         self.settings = settings
         self.player = player
         self.agent = agent
+        # D95-D3.2 (TD-287): the live trace records bounded, redacted rejection excerpts only when
+        # this flag is on (off by default); exposed in /api/health for trace provenance.
+        self.capture_rejections = bool(capture_rejections)
+        self.rejection_excerpt_chars = int(rejection_excerpt_chars)
         self._max_wall_minutes = float(max_wall_minutes)
         self._max_tokens = int(max_tokens)
         self._token_counter = token_counter or _TokenCounter()
@@ -1258,6 +1266,8 @@ class DemoBridge:
                 "max_wall_minutes": self._max_wall_minutes,
                 "max_tokens": self._max_tokens,
                 "tokens_counted_scope": TOKENS_COUNTED_SCOPE,
+                "capture_rejections": self.capture_rejections,
+                "rejection_excerpt_chars": self.rejection_excerpt_chars,
                 "player": self.player,
                 "bound_agent": self.agent,
             }
@@ -1910,6 +1920,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Live session id (default demo:<seed>; same id + --out shares the driver lock).",
     )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="HTTP port on 127.0.0.1.")
+    parser.add_argument(
+        "--capture-rejections",
+        action="store_true",
+        default=False,
+        help=(
+            "D95-D3.2/TD-287: record bounded, redacted rejection payload excerpts in the live "
+            "trace (default off)."
+        ),
+    )
+    parser.add_argument(
+        "--rejection-excerpt-chars",
+        type=int,
+        default=None,
+        help="Max rejection excerpt length when --capture-rejections is on (0..8192; default 2048).",
+    )
     return parser
 
 
@@ -1944,6 +1969,8 @@ def run_replay(args: argparse.Namespace) -> int:
         session_id=session_id,
         fixture=fixture,
         settings=get_settings(),
+        capture_rejections=bool(getattr(args, "capture_rejections", False)),
+        rejection_excerpt_chars=(int(getattr(args, "rejection_excerpt_chars", None) or 2048)),
     )
     server = create_server(bridge, port=args.port)
     print(
@@ -2095,12 +2122,28 @@ async def run_stepping_loop(
             bridge._step_loop_active = False
 
 
+def _apply_capture_settings(settings: Settings, args: argparse.Namespace) -> Settings:
+    """D95-D3.2: resolve the live bridge --capture-rejections flag into engine settings."""
+    update: dict[str, Any] = {}
+    if bool(getattr(args, "capture_rejections", False)):
+        update["capture_rejections"] = True
+    excerpt = getattr(args, "rejection_excerpt_chars", None)
+    if excerpt is not None:
+        chars = int(excerpt)
+        if not 0 <= chars <= 8192:
+            raise ValueError("--rejection-excerpt-chars must be in 0..8192")
+        update["rejection_excerpt_chars"] = chars
+    if not update:
+        return settings
+    return settings.model_copy(update=update)
+
+
 async def _run_live_async(args: argparse.Namespace) -> int:
     if float(args.max_wall_minutes) < 0:
         raise ValueError("--max-wall-minutes must be >= 0 (0 = unlimited)")
     if int(args.max_tokens) < 0:
         raise ValueError("--max-tokens must be >= 0 (0 = unlimited)")
-    settings = get_settings()
+    settings = _apply_capture_settings(get_settings(), args)
     fixture = load_fixture(args.scenario)
     agent_keys = [agent.key for agent in fixture.agents]
     if args.agent not in agent_keys:
@@ -2154,6 +2197,8 @@ async def _run_live_async(args: argparse.Namespace) -> int:
         max_wall_minutes=float(args.max_wall_minutes),
         max_tokens=int(args.max_tokens),
         token_counter=token_counter,
+        capture_rejections=settings.capture_rejections,
+        rejection_excerpt_chars=settings.rejection_excerpt_chars,
     )
     server: _BridgeHTTPServer | None = None
     try:

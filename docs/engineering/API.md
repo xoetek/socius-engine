@@ -655,6 +655,65 @@ shared control, god-mode/admin/direct writes, HTTP/WS/auth, D7 conversation thre
 changing the agent-to-agent witness model, player-to-player dialogue, private speech addressed to
 a Player, multiple bindings per agent, auth/approval signatures and transport (D94-D9).
 
+### D95 extensions — dialogue on any action
+
+D95 removes the `E_SCHEMA_TYPE: dialogue requires SPEAK_TO` class (91/260 live, 157/526 D93 pair):
+the words are spoken alongside the action instead of being discarded.
+
+**Schema (D95-D2.1).** `AgentDecision.dialogue` (the existing optional top-level `str | None`,
+max 1200) is legal on **any** action (`domain/decision.py` `_consistency` relaxed). `SPEAK_TO`
+keeps its required `action.dialogue` as canonical speech; a differing top-level `dialogue` on a
+`SPEAK_TO` decision is normalised to `action.dialogue`. `tone`, `private` and `introduces_as`
+remain `SPEAK_TO`-only action fields — an extra key on another action model is still a typed
+schema error. No new field on any action model.
+
+**Commit (D95-D2.2/D2.3).** When a non-`SPEAK_TO` decision carries a non-blank top-level
+`dialogue`, the gatekeeper (`orchestrator/gatekeeper.py`) appends **one `speak` write to the same
+turn commit** as the **last** action, reusing `T2_speak`: public Event key `e_<turn>:speak:<idx>`
+with `idx` = the action index in the commit (`PAY_GOLD` → 2, `WAIT`/`MOVE_TO` → 1), the actor, the
+listener and the co-located witnesses as `PARTICIPATED_IN`, plus `OCCURRED_AT`. The listener is the
+action's own target agent when it has one (`PAY_GOLD.target_agent_id`); otherwise there is **no
+addressee** (broadcast, the D93 `(do wszystkich)` form). Public only, tone neutral, no
+`relation_note` — trust/affection changes only through the action's own effect. The stimulus
+enqueue (`orchestrator/tick_turns.py`) sees the appended speech write, so its listener and
+co-located witnesses are woken on the next tick like a `SPEAK_TO`.
+
+**Validation (D95-D2.4).** A decision-level `dialogue` passes the same length and leak guards as
+`SPEAK_TO.dialogue`; a Cypher-token leak is refused with `E_CYPHER_LEAK` at JSON pointer
+`/dialogue`. The repeated-dialogue gate (`E_REPEATED_DIALOGUE`) covers decision-level dialogue too.
+The action's own validators are untouched.
+
+**Deterministic repair table (D95-D3.1, `orchestrator/turn_envelope.py`).** Applied only to
+remaining malformed shapes; every application is counted in `repair_applications` (a *missing*
+`action.dialogue` on `SPEAK_TO` stays `E_SCHEMA_MISSING_FIELD`, not repaired):
+
+| Rule | Shape | Action | Counter |
+|---|---|---|---|
+| R1 | `tone`/`private`/`introduces_as` on a non-`SPEAK_TO` action (action- or decision-level) | field dropped, action committed if it validates without it | dropped-key histogram |
+| R3 | `SPEAK_TO` whose present `action.dialogue` is blank | repaired to `WAIT` (`duration_ticks=1`) | `empty_speak_to` |
+| R4 | differing non-empty decision-level `dialogue` on `SPEAK_TO` | normalised to `action.dialogue` | `dialogue_overridden` |
+| R5 | blank decision-level `dialogue` on a non-`SPEAK_TO` action | dropped | `blank_dialogue_dropped` |
+
+**Unknown-target repair (D95-D3.3).** A `target_agent_id` (`SPEAK_TO`/`PAY_GOLD`) that does not
+resolve as a key but matches **unambiguously** the observer-scoped display name/claim of exactly
+one prompt-visible `Agent`/`Player` is resolved to that key before validation and counted in
+`target_name_repairs`. Ambiguous or unmatched targets stay the typed `E_REF_UNKNOWN_NODE` /
+`E_REF_UNKNOWN_AGENT` refusal, whose repair hint lists the visible candidate keys.
+
+**Diagnostics (digest-excluded `TurnDiagnostics`).** `repair_applications: dict[str, int]`,
+`target_name_repairs: int`, and `appended_speech: dict[str, str]` (event key → spoken text,
+bounded to 400 chars).
+
+**Prompt (D95-D2.5).** The pinned S1 `SYSTEM_PROMPT` and structured hint gain one clause: an
+optional `dialogue` may be added to any action and is spoken alongside it publicly, while
+`SPEAK_TO` keeps its own `dialogue` and `tone`; the `dialogue requires action SPEAK_TO` rejection
+message is gone.
+
+**Demo bridge rider (TD-287, `examples/bridge/server.py`).** `DemoBridge` gains
+`--capture-rejections` (off by default) and `--rejection-excerpt-chars` (`0..8192`, default 2048),
+which set the engine's `capture_rejections` / `rejection_excerpt_chars` so a live trace records
+bounded, redacted rejected-payload excerpts; `/api/health` reports both fields.
+
 ## Coordinates and geometry (D60)
 
 D60 adds an optional, adapter-owned geometry seam: the host maps location keys to 3D points and

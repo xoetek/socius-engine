@@ -66,6 +66,9 @@ DIAGNOSTIC_FIELDS = (
     "transport_cause",
     "finish_reason",
     "conflict_retry",
+    "repair_applications",
+    "target_name_repairs",
+    "appended_speech",
 )
 
 TOUCHED_MODULES = (
@@ -109,10 +112,10 @@ TOUCHED_MODULES = (
 )
 
 PROMPT_HASHES = {
-    "system_prompt": "c5e3385ee527f31e6d42ea384207945962cd9ceeddddab7aed0a15678a8a152e",
+    "system_prompt": "1fb63bb0745b2eefb295213122af50592cd92934151e94aee64190b740cb7784",
     "repeat_hint": "02162af2f8afbcd4856db91a0815a73ba6fac5df88101ae6d073bb9eed0a469b",
     "s2_system_prompt": "278469f681c2346ebea6c4bc40a08ef520a5f2023af9eb7957bbb09ef090f09a",
-    "structured_hint_json_object": "a2bcaf4186b2e2415509c4801e2b180d3b80871449807db716d81c09145c16b9",
+    "structured_hint_json_object": "b1b7645f40ed6fe578e8d9ca26e8d4d00b39bf2e56e2de98e0b4939709e3786c",
     "s2_contract_hint": "43d8679a15d16b082802155c19063c3902784e1e7e658966935f9ac668ccb885",
 }
 
@@ -287,6 +290,9 @@ def test_diagnostics_submodel_gathers_all_fields_and_serializes_flat() -> None:
         transport_cause="TimeoutError: timeout",
         finish_reason="stop",
         conflict_retry=1,
+        repair_applications={"empty_speak_to": 1},
+        target_name_repairs=2,
+        appended_speech={"e_s:1:kael:speak:1": "Cześć."},
     )
     assert report.attempted_action_type == "SPEAK_TO"
     assert report.raw_intent == {"verb": "mów"}
@@ -299,6 +305,9 @@ def test_diagnostics_submodel_gathers_all_fields_and_serializes_flat() -> None:
     assert report.transport_cause == "TimeoutError: timeout"
     assert report.finish_reason == "stop"
     assert report.conflict_retry == 1
+    assert report.repair_applications == {"empty_speak_to": 1}
+    assert report.target_name_repairs == 2
+    assert report.appended_speech == {"e_s:1:kael:speak:1": "Cześć."}
 
     dumped = report.model_dump(mode="json")
     assert "diagnostics" not in dumped

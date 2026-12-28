@@ -69,6 +69,7 @@ from .turn_envelope import (
     normalise_action_envelope,
     normalise_decision_payload,
     normalise_dialogue,
+    repair_residual_shapes,
 )
 from .turn_models import PlayerValidation, PreparedTurn, TurnResult
 from .turn_player import TurnPlayerMixin
@@ -87,6 +88,7 @@ from .validators import (
     GrammarValidator,
     SemanticValidator,
     _location_of,
+    resolve_handle,
     resolve_intent_decision,
 )
 
@@ -234,6 +236,7 @@ class TurnRunner(TurnPlayerMixin):
             routes=routes,
             observations=tuple(observations),
             expected_graph_version=ctx.graph_version,
+            agent_directory=agent_directory,
             messages=build_turn_messages(SYSTEM_PROMPT, hint, built.text),
         )
 
@@ -276,12 +279,19 @@ class TurnRunner(TurnPlayerMixin):
         punctuation stripped, whitespace collapsed) so ``"Barris, dość"`` and ``"barris dość!"``
         are the same phrase, and a near-duplicate at or above the threshold counts too. The
         accepted (non-repeated) utterance becomes the reference for the next window; a blocked
-        one leaves the reference untouched.
+        one leaves the reference untouched. D95-D2: a decision-level ``dialogue`` carried on a
+        non-``SPEAK_TO`` action is gated by the same window (the words are still spoken).
         """
         action = payload.get("action")
-        if not isinstance(action, dict) or action.get("type") != "SPEAK_TO":
+        if not isinstance(action, dict):
             return None
-        dialogue = str(action.get("dialogue") or "").strip()
+        if action.get("type") == "SPEAK_TO":
+            dialogue = str(action.get("dialogue") or "").strip()
+        else:
+            raw_dialogue = payload.get("dialogue")
+            if not isinstance(raw_dialogue, str) or not raw_dialogue.strip():
+                return None
+            dialogue = raw_dialogue.strip()
         normalised = normalise_dialogue(dialogue)
         previous = self._last_said.get(agent_id)
         if previous is not None:
@@ -304,6 +314,40 @@ class TurnRunner(TurnPlayerMixin):
     ) -> dict[str, Any]:
         """Delegate envelope shape coercion to the cohesive envelope module."""
         return coerce_action_shape(payload, inferred=inferred, unwrapped=unwrapped)
+
+    @staticmethod
+    def _repair_target_display_name(
+        payload: dict[str, Any],
+        *,
+        ctx: GraphContext,
+        agent_id: str,
+        directory: Mapping[str, str] | None,
+    ) -> tuple[dict[str, Any], int]:
+        """D95-D3.3: resolve a display name/claim used as ``target_agent_id`` to its unique key.
+
+        Only a target that does not already resolve to a node in the snapshot is considered, and
+        only when exactly one prompt-visible Agent/Player carries that observer-scoped display
+        name (D93 map). Ambiguous or unknown values stay untouched so the semantic validator's
+        typed refusal (with candidate keys in the hint) fires unchanged.
+        """
+        action = payload.get("action")
+        if not isinstance(action, dict) or action.get("type") not in {"SPEAK_TO", "PAY_GOLD"}:
+            return payload, 0
+        raw_target = action.get("target_agent_id")
+        if not isinstance(raw_target, str) or not raw_target.strip():
+            return payload, 0
+        if resolve_handle(raw_target, ctx) is not None:
+            return payload, 0
+        resolved = ContextBuilder.resolve_display_target(
+            raw_target, agent_key=agent_id, ctx=ctx, agent_directory=directory
+        )
+        if resolved is None:
+            return payload, 0
+        repaired_action = dict(action)
+        repaired_action["target_agent_id"] = resolved
+        repaired_payload = dict(payload)
+        repaired_payload["action"] = repaired_action
+        return repaired_payload, 1
 
     @staticmethod
     def _fill_task_ref(payload: dict[str, Any], ctx: GraphContext) -> dict[str, Any]:
@@ -482,6 +526,10 @@ class TurnRunner(TurnPlayerMixin):
                 prompt_hash=prepared.prompt_hash,
                 dropped_proposals=len(dropped_entries),
                 dropped_proposal_reasons=dropped_proposal_reasons,
+                appended_speech={
+                    key: str(decision.dialogue or "")[:400]
+                    for key in getattr(committed, "appended_speech", ())
+                },
             ),
             decision=decision,
             graph_version_after=committed.outcome.graph_version_after,
@@ -551,6 +599,9 @@ class TurnRunner(TurnPlayerMixin):
         inferred_histogram: dict[str, int] = {}
         unwrapped_histogram: dict[str, int] = {}
         tone_unknown = 0
+        # D95-D3: deterministic residual-shape repair applications + display-name target repairs.
+        repair_histogram: dict[str, int] = {}
+        target_name_repairs = 0
         # D20-T2: the double-budget empty-response retry is allowed once per turn.
         empty_retry_used = False
         max_attempts = self.max_attempts
@@ -621,6 +672,8 @@ class TurnRunner(TurnPlayerMixin):
                             inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                             unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                             tone_unknown=tone_unknown,
+                            repair_applications=dict(sorted(repair_histogram.items())),
+                            target_name_repairs=target_name_repairs,
                             dropped_proposals=0,
                             dropped_proposal_reasons={},
                             transport_cause=reason,
@@ -658,6 +711,8 @@ class TurnRunner(TurnPlayerMixin):
                         inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                         unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                         tone_unknown=tone_unknown,
+                        repair_applications=dict(sorted(repair_histogram.items())),
+                        target_name_repairs=target_name_repairs,
                         dropped_proposals=0,
                         dropped_proposal_reasons={},
                         transport_cause=reason,
@@ -741,6 +796,19 @@ class TurnRunner(TurnPlayerMixin):
             for name, count in aliased_now.items():
                 aliased_histogram[name] = aliased_histogram.get(name, 0) + count
             tone_unknown += counters_now.get("tone_unknown", 0)
+            overridden = counters_now.get("dialogue_overridden", 0)
+            if overridden:
+                repair_histogram["dialogue_overridden"] = (
+                    repair_histogram.get("dialogue_overridden", 0) + overridden
+                )
+            repairs_now: dict[str, int] = {}
+            payload = repair_residual_shapes(payload, repairs=repairs_now)
+            for name, count in repairs_now.items():
+                repair_histogram[name] = repair_histogram.get(name, 0) + count
+            payload, repaired_target = self._repair_target_display_name(
+                payload, ctx=ctx, agent_id=agent_id, directory=prepared.agent_directory
+            )
+            target_name_repairs += repaired_target
             text = json.dumps(payload, ensure_ascii=False)
             action = payload.get("action")
             action_type = action.get("type") if isinstance(action, dict) else None
@@ -891,6 +959,8 @@ class TurnRunner(TurnPlayerMixin):
                     inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                     unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                     tone_unknown=tone_unknown,
+                    repair_applications=dict(sorted(repair_histogram.items())),
+                    target_name_repairs=target_name_repairs,
                     dropped_proposals=0,
                     dropped_proposal_reasons={},
                     finish_reason=last_finish_reason,
@@ -964,6 +1034,8 @@ class TurnRunner(TurnPlayerMixin):
                     inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                     unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                     tone_unknown=tone_unknown,
+                    repair_applications=dict(sorted(repair_histogram.items())),
+                    target_name_repairs=target_name_repairs,
                     dropped_proposals=0,
                     dropped_proposal_reasons={},
                     transport_cause=last_transport_cause,
@@ -1035,6 +1107,12 @@ class TurnRunner(TurnPlayerMixin):
                 inferred_type_histogram=dict(sorted(inferred_histogram.items())),
                 unwrapped_action_wrapper=dict(sorted(unwrapped_histogram.items())),
                 tone_unknown=tone_unknown,
+                repair_applications=dict(sorted(repair_histogram.items())),
+                target_name_repairs=target_name_repairs,
+                appended_speech={
+                    key: str(decision.dialogue or "")[:400]
+                    for key in getattr(committed, "appended_speech", ())
+                },
                 dropped_proposals=dropped_proposals_count,
                 dropped_proposal_reasons=dropped_proposal_reasons,
                 finish_reason=last_finish_reason,

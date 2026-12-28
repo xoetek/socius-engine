@@ -94,6 +94,8 @@ class TurnResult:
     degraded: bool = False
     # D43-M1: (proposal index, rejection code) for each dropped memory proposal.
     dropped_proposals: tuple[tuple[int, str], ...] = ()
+    # D95-D2.2: committed dialogue-on-action speech event keys (``e_<turn>:speak:<idx>``).
+    appended_speech: tuple[str, ...] = ()
 
 
 def turn_id_for(decision: AgentDecision, *, namespace: str = S1_TURN_NAMESPACE) -> str:
@@ -175,7 +177,55 @@ def to_validated_actions(
     return tuple(actions)
 
 
-def _base_actions(  # type: ignore[return]
+def _base_actions(
+    decision: AgentDecision,
+    ctx: GraphContext | None,
+    *,
+    routes: Sequence[RouteEdge] | None = None,
+    private: bool = False,
+) -> tuple[ValidatedAction, ...]:
+    """Map the decision's action onto its writes plus any appended dialogue speech (D95-D2)."""
+    actions = list(_action_writes(decision, ctx, routes=routes, private=private))
+    speech = _dialogue_speech_write(decision, ctx)
+    if speech is not None:
+        actions.append(speech)
+    return tuple(actions)
+
+
+def _dialogue_speech_write(
+    decision: AgentDecision, ctx: GraphContext | None
+) -> ValidatedAction | None:
+    """D95-D2.2: one appended public speak write for a non-SPEAK_TO decision-level dialogue.
+
+    Listener = the action's own target agent when the action has one (``PAY_GOLD``'s
+    ``target_agent_id``); otherwise no addressee (broadcast). Tone neutral, no ``relation_note``
+    and public only: the words are words, trust stays with the action's own effect. The write is
+    the last action of the commit, so its deterministic T2 event key is ``e_<turn>:speak:<idx>``.
+    """
+    if isinstance(decision.action, SpeakTo):
+        return None
+    dialogue = decision.dialogue
+    if not isinstance(dialogue, str) or not dialogue.strip():
+        return None
+    listener = (
+        strip_handle(decision.action.target_agent_id)
+        if isinstance(decision.action, PayGold)
+        else None
+    )
+    return ValidatedAction(
+        kind="speak",
+        params={
+            "targets": [listener] if listener else [],
+            "summary": dialogue.strip()[:400],
+            "location_key": _current_location(ctx, decision.agent_id),
+            "private": False,
+            "visibility": "PUBLIC",
+            "owner_id": None,
+        },
+    )
+
+
+def _action_writes(  # type: ignore[return]
     decision: AgentDecision,
     ctx: GraphContext | None,
     *,
@@ -571,7 +621,19 @@ class TransactionGatekeeper:
                     lease_ttl_ticks=self.lease_ttl_ticks,
                     decision_id=str(decision.decision_id),
                 )
-                return TurnResult(outcome=outcome, attempts=attempt, dropped_proposals=tuple(drops))
+                speech_keys: tuple[str, ...] = ()
+                if actions is None and not outcome.replayed:
+                    speech_keys = tuple(
+                        f"e_{turn.turn_id}:speak:{idx}"
+                        for idx, action in enumerate(turn.actions)
+                        if action.kind == "speak" and not isinstance(decision.action, SpeakTo)
+                    )
+                return TurnResult(
+                    outcome=outcome,
+                    attempts=attempt,
+                    dropped_proposals=tuple(drops),
+                    appended_speech=speech_keys,
+                )
             except Conflict as exc:
                 if (
                     exc.policy is ConflictPolicy.REGENERATE

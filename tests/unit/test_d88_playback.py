@@ -996,6 +996,8 @@ def test_live_control_pause_step_resume_stop_and_health_fields(tmp_path: Path) -
             "max_wall_minutes",
             "max_tokens",
             "tokens_counted_scope",
+            "capture_rejections",
+            "rejection_excerpt_chars",
             "rewind_count",
             "player",
             "bound_agent",

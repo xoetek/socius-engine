@@ -34,6 +34,8 @@ SYSTEM_PROMPT = (
     "tyle ticków, ile wynosi czas przejścia, i nie można jej przerwać ani zmienić celu w trakcie; "
     "w drodze nie widzisz nikogo i nie masz tury."
     " Pole dialogue ogranicz do jednego krótkiego zdania i nie powtarzaj własnej wcześniejszej wypowiedzi."
+    " Do każdej akcji możesz dodać opcjonalne pole dialogue (1..1200 znaków) — zostanie ono "
+    "wypowiedziane publicznie razem z akcją; SPEAK_TO zachowuje własne pole dialogue i tone."
     " Akcja IMPROVISE służy do aktu, którego nie obejmuje żadna z powyższych akcji; zapisuje "
     "wyłącznie zdarzenie w świecie i niczego nie zmienia (pole what: 1..200 znaków)."
     " Sekcja DOSTĘPNE wymienia akcje dostępne teraz z danych świata (przedmioty, agenci, zadania); "
@@ -55,7 +57,8 @@ SYSTEM_PROMPT = (
 STRUCTURED_HINT_TEXT = (
     "\n\nOdpowiedz JEDNYM obiektem JSON, bez dodatkowych pól. Kontrakt:\n"
     '{"schema_version":"1.0","decision_id":"<uuid>","session_id":"<id>","tick_id":0,'
-    '"agent_id":"<twoj klucz>","context_id":"<id>","action":<AKCJA>,"rationale":"<powod>"}\n'
+    '"agent_id":"<twoj klucz>","context_id":"<id>","action":<AKCJA>,'
+    '"dialogue":"<opcjonalne>","rationale":"<powod>"}\n'
     "Dozwolone AKCJE (dokładnie jeden kształt, bez innych pól):\n"
     'WAIT: {"type":"WAIT","duration_ticks":1}\n'
     'MOVE_TO: {"type":"MOVE_TO","target_location_id":"l:..."}\n'
@@ -83,6 +86,8 @@ STRUCTURED_HINT_TEXT = (
     "IMPROVISE zapisuje wyłącznie zdarzenie w świecie i niczego nie zmienia. "
     "DOSTĘPNE wymienia akcje dostępne teraz; akcje typowane są pierwsze, a INTENT "
     "używaj tylko z czasownikiem z tabeli synonimów świata; jedna akcja na turę. "
+    "Do każdej akcji możesz dodać opcjonalne dialogue — zostanie wypowiedziane obok akcji; "
+    "SPEAK_TO zachowuje własne dialogue i tone. "
     "Uczestnik-człowiek: player:..., imię tylko z introduces_as, słowa neutralne dla "
     "zaufania (KNOWS)."
 )

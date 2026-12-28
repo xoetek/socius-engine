@@ -282,22 +282,25 @@ class Writer:
                 targets = action.params.get("targets") or []
                 if isinstance(targets, (list, tuple)) and targets:
                     target_key = str(targets[0])
-            guard = await tx.run(
-                read_query("T26_speak_target_present"),
-                agent_key=actor_key,
-                target_key=target_key,
-                tick=turn.tick,
-            )
-            if await guard.single() is None:
-                raise Conflict(
-                    "speech target is no longer co-located at this tick",
-                    code=ErrorCode.E_TARGET_LEFT,
-                    policy=ConflictPolicy.REGENERATE,
-                    expected="co_located",
-                    actual="target_left",
-                    guard="speak_target_present",
-                    node=target_key or None,
+            # D95-D2.2: a broadcast appended speak (no addressee, e.g. WAIT/MOVE_TO + dialogue)
+            # has no named target to co-location-guard; a named listener keeps the T26 guard.
+            if action.kind == "player_speak" or target_key:
+                guard = await tx.run(
+                    read_query("T26_speak_target_present"),
+                    agent_key=actor_key,
+                    target_key=target_key,
+                    tick=turn.tick,
                 )
+                if await guard.single() is None:
+                    raise Conflict(
+                        "speech target is no longer co-located at this tick",
+                        code=ErrorCode.E_TARGET_LEFT,
+                        policy=ConflictPolicy.REGENERATE,
+                        expected="co_located",
+                        actual="target_left",
+                        guard="speak_target_present",
+                        node=target_key or None,
+                    )
         if action.kind == "update_task" and action.params.get("requires_settled"):
             guard = await tx.run(
                 write_query("T12_task_settled_guard"), task_key=action.params.get("task_key")

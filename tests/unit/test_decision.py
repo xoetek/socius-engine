@@ -54,12 +54,48 @@ def test_unknown_action_rejected():
         _decision({"type": "RUN_QUERY", "rationale": "x"})
 
 
-def test_dialogue_requires_speak_to():
+def test_dialogue_is_legal_on_any_action_and_speak_to_keeps_action_dialogue():
+    """D95-D2.1: the top-level dialogue rides any action; SPEAK_TO still requires its own
+    action.dialogue, and tone/private/introduces_as stay SPEAK_TO-only action fields."""
+    moved = _decision(
+        MoveTo(type="MOVE_TO", target_location_id="l:rynek", rationale="x"),
+        dialogue="cześć",
+    )
+    assert moved.dialogue == "cześć" and moved.action.type == "MOVE_TO"
     with pytest.raises(ValidationError):
-        _decision(
-            MoveTo(type="MOVE_TO", target_location_id="l:rynek", rationale="x"),
-            dialogue="cześć",
+        AgentDecision.model_validate(
+            {
+                "schema_version": "1.0",
+                "decision_id": str(uuid4()),
+                "session_id": "s",
+                "tick_id": 0,
+                "agent_id": "kael",
+                "context_id": str(uuid4()),
+                "action": {"type": "SPEAK_TO", "target_agent_id": "a:barris", "rationale": "x"},
+                "dialogue": "cześć",
+                "rationale": "x",
+            }
         )
+    for extra in ({"tone": "warm"}, {"introduces_as": "Kael"}):
+        with pytest.raises(ValidationError):
+            AgentDecision.model_validate(
+                {
+                    "schema_version": "1.0",
+                    "decision_id": str(uuid4()),
+                    "session_id": "s",
+                    "tick_id": 0,
+                    "agent_id": "kael",
+                    "context_id": str(uuid4()),
+                    "action": {
+                        "type": "WAIT",
+                        "duration_ticks": 1,
+                        "rationale": "x",
+                        **extra,
+                    },
+                    "dialogue": "cześć",
+                    "rationale": "x",
+                }
+            )
 
 
 def test_speak_to_roundtrip():
