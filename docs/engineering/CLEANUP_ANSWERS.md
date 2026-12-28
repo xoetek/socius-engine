@@ -138,8 +138,9 @@ this docs-only follow-up (no source, test, benchmark, closure, candidate or ref-
 
 ## Handoff
 
-CLEANUP READY — commit `09c92f92aefdb0ed58e1d1ad6b855d643667e39e` (register/archive commit on
-`chore/d95`; this `CLEANUP_ANSWERS.md` update is the follow-up commit on `chore/d95`). Auditor:
+CLEANUP READY — commit `bc5630f5f55ca4d5a3de54ef715ee7dda6100b98` (cleanup-D95-R1 remediation on
+`chore/d95`; the register/archive commit is `09c92f92aefdb0ed58e1d1ad6b855d643667e39e`; this
+`CLEANUP_ANSWERS.md` handoff update is the follow-up commit on `chore/d95`). Auditor:
 audit against `TECH_DEBT.md` and this file. Architect/human: answer the TD-296..TD-300 candidates
 when the approval queue is writable; no `src/`/test change was made and no merge or push was
 performed by the cleaner.
