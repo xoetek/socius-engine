@@ -18196,3 +18196,289 @@ evidence (`Lifecycle: merged`). **D93 re-promoted (active).**
 
 ---
 
+---
+
+---
+
+# D93 (active) — speech truth: addressee, departure refusal, identity via introduction
+
+**Purpose.** The 2026-12-27 live provider run (`demo:42`, 89 ticks, trace
+`/tmp/socius-demo/scale-20-42/sessions/demo-42-e0c87deb/trace.jsonl`) exposed three speech/identity
+defects (owner observations 2026-12-27; verified facts in [`BACKLOG.md`](../BACKLOG.md) § "Speech truth
+and participant identity"): (1) **39 / 399 dialogue events (9.8 %)** addressed a target whose
+`LOCATED_IN` stay closed at the event tick (departed mid-tick) — the target is in transit, turn-less
+and never answers; (2) the S1 prompt path carries **no addressee** (`recent_events.cypher` projects
+only `{key, kind, tick, summary, actor_key, location_key}`), so witnesses cannot tell a line was not
+for them and D74 `PYTANIA` is empty for graph rows; (3) **strangers are named** — `agent_0008` @ t12
+has 2 KNOWS edges yet her context names 6 agents (co-located companions, `DOSTĘPNE`, depth-2
+`RELACJE`, `ZDARZ` refs; Agent nodes are `visibility=PUBLIC`). Owner decisions 2026-12-27:
+departure → **repairable refusal**; names are revealed **not even on first contact** but only by
+introduction **in dialogue itself**, and an agent may lie (Marta to one agent, "Maja" to another).
+The player stays the distinct D59 actor (`player:alice`) — D94 owns making the player a contactable
+speaker; **this gate touches `src/` → full cleaner → auditor cleanup after merge.**
+
+**Decisions (architect, 2026-12-27 at promotion on owner direction):**
+
+- **D93-D1 — boundary.** Writes: `src/socius_engine/**`, `tests/**`,
+  `benchmarks/results/**` (the recorded pair, manifest pair, any required mock re-stamp),
+  `docs/engineering/AUDIT_ANSWERS.md`. `ImplementerWrite: benchmarks/results` (bench-stamp rule —
+  the diff adds executable `src/` lines). `tools/prompt_manifest.py` and
+  `benchmarks/harness/ab_external.py` only if a manifest input or an additive count strictly
+  needs a line — disclose each line in the evidence. No `examples/**` (UI keeps true names; GM
+  view), no `world/**`, `scenarios/**`, `migrations/**` (a new relationship type needs no DDL; add
+  a migration only if an index is strictly required and disclose why), no `automation/**`,
+  `tools/**` beyond the above, `Makefile`, no new dependency, no thesis/DOCX, no
+  `README.md`/`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`. No `T2_speak`/`T23_player_speak` semantics
+  beyond D93-D2/D93-D4 below.
+- **D93-D2 — addressee on the S1 prompt path.** The prompt-path event rows carry the event's
+  listener target(s) and visibility/private flag (from the `PARTICIPATED_IN {role:'listener'}`
+  edges — e.g. extend `recent_events.cypher`/`repository.recent_events` or merge targets in the
+  turn's event rows; one source of truth, no duplicated query logic). Render
+  `ZDARZ t=<tick> <actor> -> <target>: "<summary>"` when the line has a named addressee, and a
+  distinct no-addressee form (e.g. `ZDARZ t=<tick> <actor> (do wszystkich): "<summary>"` — exact
+  token implementer's choice, recorded) when none; a witness must be able to tell a third-party
+  line from a line addressed to it. D74 `PYTANIA` must work again from graph rows (a question
+  addressed to the agent with no reply shows up; a witness to a question addressed to someone
+  else does not see it in `PYTANIA`). S2 `include_key` shape stays. Fail-closed ACL unchanged
+  (private events never surface to witnesses; no target may leak beyond the event's participants).
+  Tests (baseline-failing): graph-only event row renders `actor -> target`; witness line shows
+  the other addressee; `PYTANIA` non-empty from a graph-only directed question; a witness's
+  question addressed to someone else is not in its `PYTANIA`; private speech still hidden.
+- **D93-D3 — departure mid-speech is a repairable refusal `E_TARGET_LEFT` (owner decision
+  2026-12-27).** At commit time (gatekeeper/validator re-check against the committed graph, not
+  the tick-start snapshot), a co-located `SPEAK_TO` whose target's `LOCATED_IN` stay no longer
+  covers the event tick (departed/arrived elsewhere in the same tick) is refused **before any
+  write** with a new typed repairable code `E_TARGET_LEFT` (added to `domain/errors.py` + a
+  repair hint; pointer `/action/target_agent_id`), actor version unchanged, no Event/participant
+  edges written. Applies to S1 `SPEAK_TO` (and the player dialogue path when the target left —
+  typed rejected receipt). Non-departed targets pass unchanged. Baseline-fail test: departed
+  target → `E_TARGET_LEFT`, zero writes, actor version unchanged; present target still passes;
+  the 39-case shape (target's stay closed at the same tick) is reproduced in a unit/Neo4j test.
+- **D93-D4 — identity is learned through dialogue introduction, and can be a lie (owner direction
+  2026-12-27).**
+  1. **`SpeakTo.introduces_as: str | None`** — optional field on `SPEAK_TO` (`domain/actions.py`,
+     1..40 chars, stripped non-blank, same text-leak validation as `dialogue`; absent/None = no
+     claim). No separate `INTRODUCE` action (rejected: costs the action slot, adds a schema
+     variant in the already-failing class — TD-266 — and splits speech from the claim).
+  2. **Per-observer name claims.** On a committed co-located `SPEAK_TO` carrying `introduces_as`,
+     the engine writes in the **same turn commit** (new static template e.g.
+     `T25_introduce.cypher` + `TEMPLATE_BY_KIND` writer wiring, params validated like the other
+     templates, replay-safe) one claim per observer — the listener plus co-located witnesses
+     (witness-scoped like D35 speech, private speech => listener only? — follow the D35/D59 witness
+     rule: public witnesses learn, PRIVATE does not) — as a directional edge
+     `(observer:Agent)-[:CALLS {name, learned_tick, source_key, evidence_event_id, version}]->(target:Agent)`,
+     `evidence_event_id` = that speech event, `source_key` = the actor. One active claim per
+     (observer,target): re-introduction supersedes (update in place, bump `version`,
+     stamp `learned_tick`). **The name is model-chosen → lying is free** (no truth check, no
+     correction): Marta can introduce herself as "Marta" in one room and "Maja" in another.
+     `CALLS` is hop-traversed outward only (never lets another agent's claims leak into a third
+     agent's slice), is never rendered as a raw `KRAW` line, and is **orthogonal to `KNOWS`**
+     (hearing a name creates no trust/acquaintance edge; D91 stays as-is).
+  3. **Display names use the observer's claim or a placeholder.** In an agent's prompt, any Agent
+     reference renders as the observer's claim (`a:agent_0018 (Maja)`) or, with no claim, a neutral
+     placeholder (`a:agent_0018 (nieznajomy)`) — **the key stays resolvable so `SPEAK_TO` still
+     works**. The self `AGENT` line keeps the agent's own name (you know who you are). Applies to
+     every render site: `LOKALIZACJA wspolobecni=`, `DOSTĘPNE` `AGENT …|SPEAK_TO`
+     affordances, `RELACJE` agent lines, `ZDARZ` actor/target refs, `PYTANIA` asker ref,
+     `KRAWEDZIE` endpoints, `FAKT` `s=`/`o=` refs and any statement text. **No first-contact
+     reveal** (speaking to a stranger does not name them).
+  4. **No true-name leaks in engine-authored text.** The engine summary templates embed true
+     names (`EVENT_SUMMARY_TEMPLATES`: `move_depart_route`, `improv`, `wait`, `give_transfer`,
+     `pay_gold`, `writer_move`, `writer_arrive`, …) — they reach other agents' prompts verbatim.
+     Rework them so a stored summary carries no true person name (the actor/target are already
+     fields on the Event and render through the observer's name map), or otherwise guarantee the
+     observer's claimed name/placeholder is what the prompt shows; same for any other
+     engine-authored text that names an agent (task titles, ambient beats — audit and record the
+     complete list; fixture `PRACUJE_W` statements are not rendered in `FAKT` lines but must not
+     leak if they become rendered). Stored-text changes are expected → record the mock re-stamp.
+  5. **Pinned prompt clause.** `domain/prompts_pl.py::SYSTEM_PROMPT` gains one short clause:
+     names are known only from introductions (or being told); strangers are shown as
+     `nieznajomy` and are still addressable by key; when you speak you may state the name you go
+     by with `SPEAK_TO.introduces_as`.
+  6. **Consistency/invariants.** Extend the existing belief/invariant check (C13/INV-14) — or add a
+     C15 — so `CALLS` claims are checked: both endpoints Agents, one active claim per
+     (observer,target), `learned_tick` ≤ tick, `evidence_event_id` resolves to an existing Event;
+     the consistency checker stays green on a clean graph.
+  Baseline-fail tests: `introduces_as` writes claims for listener + witnesses only (not
+  non-witnessed agents), evidence id matches the speech event; no claim => no name change; a
+  stranger renders `(nieznajomy)` with the key intact; after introduction the observer sees the
+  claimed name, another observer still sees the placeholder; a lie renders as the claimed name
+  per observer; re-introduction supersedes; `CALLS` creates no `KNOWS` edge; `CALLS` never renders
+  as a `KRAW` line and never leaks another agent's claims; every render site on the audit list
+  uses the placeholder/claim (leak sweep test: a stranger's true name string must not appear
+  anywhere in the observer's rendered context).
+- **D93-D5 — manifest, recorded pair, re-stamp.** `SYSTEM_PROMPT` + the S1 schema move →
+  `pair_required`; run the recorded pair at the D77 protocol v2: **80 ticks, seed 42**,
+  `deepseek-flash`, `--batch-size 16 --pause 0 --system2-every 5 --cognitive-budget 8 --workers 1`
+  (serial — host Neo4j Community has no CREATE DATABASE), budget cap `--budget-tokens 12000000`
+  (D79/D80 protocol; actual counts disclosed), baseline = `main` `9f4de34` (pre-gate) vs post on
+  the branch, clean tree (`dirty=false`, resolved model id), results under
+  `benchmarks/results/external/` (new pair dir; no edits to prior pair artefacts). Evidence
+  counts: `E_TARGET_LEFT` refusals (a zero is a recorded negative), dialogue events with/without
+  an addressee rendered, `PYTANIA` fires, introduction commits (`introduces_as` set), distinct
+  claimed names per target (the lie/multi-name count), placeholder renders, name-leak findings,
+  `KNOWS` edges + S2 metrics + the D71/D77 metric set. Mock re-stamp recorded old → new if the
+  pinned digest moves.
+- **D93-D6 — evidence + gates.** Every claim + `file:line` + test + exact command + output;
+  baseline-fails for each new test; `make test-fast`, `make lint`, `make typecheck`,
+  `make test-prompts`, `make audit` 0 fail, integration/concurrency green; scope proof; the D38/D74
+  prompt-shape tests updated where they pin old text and each update disclosed.
+- **D93-D7 — out of scope.** Player identity as a distinct, contactable speaker (D94: replies to
+  `player:alice`, named player speaker, same-tick attribution, player dispatch exclusion);
+  third-party name gossip ("he's called Maja" about someone else); trust effects of introductions
+  or of human speech; `examples/**` UI (GM view keeps true names); dispatch/schema health (D95:
+  TD-266, TD-271, TD-268, TD-274, TD-269); worldgen/fixture changes; multi-proposal S2; thesis/DOCX;
+  D90; auth; new dependencies.
+
+**Tasks.**
+
+- **D93-T1** — addressee on the prompt path + D74 `PYTANIA` from graph rows (D93-D2) + tests.
+- **D93-T2** — `E_TARGET_LEFT` commit-time re-check for departed targets (D93-D3) + tests.
+- **D93-T3** — `SpeakTo.introduces_as` + `CALLS` template/writer wiring + supersede + consistency
+  check + prompt clause (D93-D4.1/D4.2/D4.5/D4.6) + tests.
+- **D93-T4** — display-name resolution (claim or `nieznajomy`, key kept) across every render site
+  + engine-summary true-name leak sweep + leak-sweep test (D93-D4.3/D4.4).
+- **D93-T5** — manifest classification, recorded 80-tick pair, mock re-stamp if due (D93-D5).
+- **D93-T6** — evidence in `AUDIT_ANSWERS.md`: A1–A7 below, baseline-fails for every new test,
+  the render-site audit list, the counts table, green gates, scope proof.
+
+**Acceptance (binding).**
+
+- **A1** — addressee evidence: code diff (`file:line`), the rendered `ZDARZ` forms (directed vs
+  unnamed addressee), the witness/third-party test, and `PYTANIA` from a graph-only question.
+- **A2** — departure evidence: `E_TARGET_LEFT` code + repair hint, the unit/Neo4j test (refusal,
+  zero writes, actor version unchanged), present-target pass, and the pair's `E_TARGET_LEFT`
+  count (zero stated as a negative result).
+- **A3** — identity evidence: `introduces_as` field + validation, `CALLS` template/writer wiring,
+  witness-scoped claim tests, lie/per-observer divergence test, supersede test, no-`KNOWS`-effect
+  test, `CALLS` not a `KRAW` line/not leaking across observers, consistency check green.
+- **A4** — leak-free prompt evidence: the complete render-site audit list with the resolution
+  rule at each, the engine-summary rework, and the leak-sweep test (a stranger's true name absent
+  from the observer's rendered context, `(nieznajomy)` + key present); own `AGENT` line unchanged.
+- **A5** — prompt clause diff + the manifest `pair_required` classification; recorded pair
+  artefacts path, resolved model id, `dirty=false`, protocol flags, counts table (intro commits,
+  distinct claimed names per target, placeholder renders, `PYTANIA` fires, addressee renders,
+  `E_TARGET_LEFT`, `KNOWS`/metrics, negatives stated as results).
+- **A6** — mock re-stamp record (old → new digests) + green gates (`make test-fast`, `make lint`,
+  `make typecheck`, `make test-prompts`, `make audit` 0 fail, integration/concurrency) with exact
+  commands and outputs; the baseline-fails evidence for every new test.
+- **A7** — scope proof: diff touches only allowed paths (`src/`, `tests/`, `benchmarks/results/`,
+  `docs/engineering/AUDIT_ANSWERS.md`, plus any disclosed manifest/harness lines); no
+  `examples/`, `world/`, `scenarios/`, `migrations/` (or disclosed index-only), no new dependency;
+  `check-role-scope.sh implementer main` → OK.
+
+**Evidence format.** claim + `file:line` + test name + exact command + its output; every count
+above; baseline-fails evidence for each new test (state the pre-gate result, not just "passes
+now"); the pair artifact directory; `make audit` output (`0 fail`).
+
+**Out of scope.** see D93-D7.
+
+**Definition of done.** A1–A7 hold; every directed `SPEAK_TO` renders its addressee and a witness
+can tell a third-party line; D74 `PYTANIA` works from graph rows again; a departed target yields a
+repairable `E_TARGET_LEFT` and no write; strangers are `nieznajomy` (key resolvable, own unchanged)
+and names are learned only by a committed `SPEAK_TO` carrying `introduces_as`, per observer, with
+lying allowed and re-introduction superseding; no true name leaks through any render site or
+engine-authored summary; the manifest is `pair_required` with a recorded 80-tick pair; mock
+re-stamp recorded; all gates green; the auditor's PASS closes D93.
+
+**Files to read.** `orchestrator/context_builder.py:868-1035,189-205,618-670,700-800,517-555`,
+`graph/repository.py:217-256`, `graph/cypher/read/recent_events*.cypher`,
+`orchestrator/turn.py:170-205`, `graph/cypher/write/T2_speak.cypher`, `T23_player_speak.cypher`,
+`T24_relation_note.cypher`, `graph/writer.py:522-560,700-800,880-900`, `domain/prompts_pl.py`
+(`SYSTEM_PROMPT`, `EVENT_SUMMARY_TEMPLATES`, `HOP1_TYPES`), `domain/actions.py:52-62`,
+`domain/errors.py`, `domain/predicates.py`, `domain/invariants.py`, `orchestrator/validators.py`
+(SPEAK_TO target/co-location, `_fail` repair hints), `orchestrator/gatekeeper.py:240-290`,
+`orchestrator/tick_player.py:93-220`, `orchestrator/consistency.py`,
+`orchestrator/tick_turns.py`/`tick_engine.py` (event row assembly), `tools/prompt_manifest.py`,
+`tests/unit/test_d74_questions.py` (or the D74 unit module), `tests/unit/test_d38_s2.py`,
+`tests/unit/test_d91_engine.py`, `tests/unit/test_d91_graph.py`,
+`docs/engineering/BACKLOG.md` § "Speech truth and participant identity (owner observations
+2026-12-27)".
+
+---
+
+## D93 acceptance and merge record (architect, Round D93-R2 after Round D93-R1 PARTIAL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D93-R2 (`Gate: D93-R2`), audited commit
+`d1955134221a4c620d9e371c92ac98f947cbcaae`, branch tip
+`525744b7351a4f76f0baf49fd5cf0a81c73124f3` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Blockers: none`.
+
+**Round D93-R1 PARTIAL and remediation (evidence/tests only, no `src/` change).** R1 verified
+A1–A7 substantively and flagged two remediable defects: (1) `make coverage-ratchet` failed —
+`graph/writer.py` 100.0 → 97.44 % because the new T26 guard block and two `_introduce_params`
+error branches were exercised only in integration tests; (2) two stale manifest `sha256` values
+in `AUDIT_ANSWERS.md` A5 (superseded `b4d0d77` manifests instead of HEAD). Remediation `7754a91`
+added unit tests under the D83 fake-driver pattern (writer back to **100.0 %**, baseline
+unchanged) and corrected the A5 hashes (`base.json 6002e18a…`, `new.json 6406cf2b…`,
+`eligibility.json f4b3948e…`); R2 PASS with no blockers.
+
+**What shipped (`src/`/tests/benchmarks, 81 files, +44,199/−1,357 incl. pair artefacts):**
+- **T1 / D2 addressee on the S1 prompt path.** One prompt-path query (`recent_events.cypher`)
+  projects the listener target(s) + visibility; `ZDARZ` renders `actor -> target` or
+  `(do wszystkich)`; D74 `PYTANIA` works again from graph rows; `recent_events_targets.cypher`
+  removed (one source of truth). Pair: **1,185** `(do wszystkich)` + **4,697** directed `ZDARZ`
+  renders; **201/666** prompts carry ≥1 `PYTANIE` (243 lines); `answered_lexical@5` 72.67 % →
+  **84.21 %**, `answered_any@5` → up.
+- **T2 / D3 departure mid-speech → `E_TARGET_LEFT`.** Commit-time co-location re-check
+  (`T26_speak_target_present.cypher`, validators + gatekeeper backstop, error code + repair
+  hint, pointer `/action/target_agent_id`), zero writes on refusal, actor version unchanged;
+  applies to the player dialogue path too. Pair: **4** `E_TARGET_LEFT` refusals (all recovered,
+  0 degraded, `conflict_retry=4`).
+- **T3 / D4 identity via introduction.** `SpeakTo.introduces_as` (1..40 validated);
+  `T25_introduce.cypher` writes per-observer directional `CALLS` claims
+  `{name, learned_tick, source_key, evidence_event_id, version}` for listener + co-located
+  witnesses in the same turn commit (PRIVATE → listener only); re-introduction supersedes in
+  place; `CALLS` outward-only, never a `KRAW` line, orthogonal to `KNOWS`; new consistency check
+  **C15/INV-16** (`C15_calls_integrity.cypher`); pinned `SYSTEM_PROMPT` clause. Pair: **113**
+  introductions of 323 `SPEAK_TO` (20 actors, **28 distinct claimed strings**, 8 speakers using
+  two variants — lying works); final active `CALLS` graph **215 edges / 20 targets / 20
+  observers**, C15 bad claims **0**; `KNOWS` 155 → 150 (unchanged dynamics).
+- **T4 / D4.3-D4.4 observer-scoped names + leak sweep.** Display names resolve to the observer's
+  claim or **`(nieznajomy)`** with the key intact across every render site (`LOKALIZACJA
+  wspolobecni=`, `DOSTĘPNE`, `RELACJE`, `ZDARZ` refs, `PYTANIA` asker, `KRAW` endpoints, `FAKT`
+  refs); true names redacted from engine-authored summaries; world-wide name directory for
+  observer redaction (`agent_names.cypher`); own `AGENT` line unchanged. Pair: **5,319**
+  `(nieznajomy)` placeholder refs in 604/666 prompts (20 agents), **0** name-leak findings
+  across all 666 prompts, **0** true-name hits in the system prompt.
+- **T5 / D5-D6 manifest + pair + re-stamp.** Manifest pair under
+  `benchmarks/results/external/ab-d93-manifests/` → `pair_required` (12 changed hashes;
+  `behaviour_sha256` unchanged); recorded 80-tick pair `benchmarks/results/external/d93-pair/`
+  (seed 42, `deepseek-flash` / resolved model id, `dirty=false`, `batch_size 16`,
+  `system2_every 5`, `pause 0`, `cognitive_budget 8`, `workers 1`; base 3,862,451 tokens / 723 s,
+  post 4,258,568 / 971 s under the D79/D80 12 M cap); mock baselines re-stamped at `e763484`.
+- **Disclosed negatives (pair):** degraded turns 4 (0.71 %) → **28 (5.32 %)** — all
+  `E_SCHEMA_TYPE` (the TD-266 class; disclosed); `name_match_ratio` 0.9434 → **0.7492** (worse);
+  S2 `id_leakage` 0/14 → **2/14** (`agent_*` keys in S2 summaries); `six_gram_reuse` 0.0214 →
+  0.0334; `degraded` up, ticks p50 7.2 s → 12.7 s. Positives: verified closures 41 → **56**,
+  `E_TARGET_LEFT` caught 4 departed-target speeches, `PAY_GOLD` 0 → 4.
+
+**Checks (auditor round).** `make coverage-ratchet` 5/5 PASS (writer 100.0, baseline unchanged);
+`make audit` 0 fail, 0 warn; lint/typecheck/test-prompts/test-fast/integration/concurrency green;
+R2 baseline-fail reproduced (`9f4de348` + current tests); scope proof within D93-D1.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my6jhcro-8d40` (`--gate D93`),
+`--by human`, note: owner standing delegation 2026-12-27 (remaining queue + Living world roadmap);
+`merge-gate.sh --require-human-approval feature/d93-speech-truth` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`de03b2b58524f60a24b14dcb25cd14def77f7a9e` (`--no-ff` of `feature/d93-speech-truth` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d93-speech-truth^{tree}
+# e570592a51f6da71e232a8f0a6a85841181986ae == e570592a51f6da71e232a8f0a6a85841181986ae (identical)
+$ git diff --name-only d195513..de03b2b
+docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `f38ea92..de03b2b`.
+
+**Post-merge.** `.worktrees/d93-speech-truth` removed; branch `feature/d93-speech-truth` deleted;
+`.worktrees/chore-d93` (branch `chore/d93`) created; **cleanup-D93 opened** (D93 touches `src/` →
+full cleaner → auditor cleanup per D84-D1). D94 (player as a distinct, contactable speaker) is
+next after cleanup-D93.
+
+---
+
