@@ -62,11 +62,18 @@ refactor was attempted**: every question below is recorded as `candidate` in
 | TD-293 | Restrict `examples/society/index.html` `playerActorLabel` to the `player:` prefix? | **candidate (not changed)** | The guard (`isPlayerActorKey`) also matches `narrator:`/`system:`/`world:`/`engine:`, which the label would render as `you (…)`; latent demo mislabel, examples behaviour edit needs approval. |
 | TD-294 | Narrow or add tests for the untested fail-open/defensive branches of `turn_player._with_player_nodes`? | **candidate (not changed)** | `except Exception`, the sequence-shape guard, the Mapping skip and the `requested[index]` fallback have no direct test; source/test decision needs approval. |
 | TD-295 | Reuse the validated `action.introduces_as` instead of reading `introduces_as` twice in `tick_player`? | **candidate (not changed)** | Two `getattr` extraction points for the same value (`:123`, `:173`); source simplification needs approval. |
-| Shifted refs | Did D94 move active candidate citations? | **refreshed (mechanical delta)** | Exact old -> new list recorded in the cleanup-D94 review section of `TECH_DEBT.md`; `T23_player_speak.cypher:7-10` -> `:9-14` fixed by hand (range spans the inserted `bound_agent_key` lines); refs already stale before D94 (e.g. TD-076 `turn.py:1295-1301`, TD-127 `tick_engine.py:1138-1163`, TD-274 `context_builder.py:142-152`) left untouched as pre-existing debt. |
+| Shifted refs | Did D94 move active candidate citations? | **refreshed (mechanical delta)** | Exact old -> new list recorded in the cleanup-D94 review section of `TECH_DEBT.md`; `T23_player_speak.cypher:7-10` -> `:9-14` fixed by hand (range spans the inserted `bound_agent_key` lines); refs already stale before D94 were handled honestly: TD-076 `turn.py:1295-1301` and TD-127 `tick_engine.py:1138-1163` were mechanically shifted with the D94 delta (`turn.py:1298-1304`/`:1303-1309`, `tick_engine.py:1178-1203`) and remain pre-existing stale debt beyond EOF (`turn.py` 1046 lines, `tick_engine.py` 761 lines), while TD-274 `context_builder.py:142-152` was genuinely unchanged (D94 shifted only `prompts_pl.py:43-50` -> `:43-53`); all are pre-existing debt left unrepaired, not untouched. |
 | Existing candidates | prior open rows | **candidate (unchanged decisions)** | Cleanup-D94 provides no new approval for any prior candidate. |
 
 ## Removed / changed
 
+- **Cleanup-D94 Round R1 remediation (docs/register/evidence only):** corrected the `make audit`
+  dead-ref figure (`1709 path-like tokens checked in 33 docs; 26 allowlisted/historical`) in
+  `TECH_DEBT.md` and this file; corrected the archived cleanup-D93 review citation to the worktree
+  range `docs/engineering/archive/TECH_DEBT-HISTORY.md:2340-2352`; replaced the contradicted
+  "left untouched" claim with truthful disclosure that pre-D94-stale TD-076/TD-127 refs were
+  mechanically shifted with the D94 delta and remain beyond EOF, while TD-274 `context_builder.py`
+  was genuinely unchanged.
 - **No `src/`, test, tooling/harness, benchmark, dependency, generated-artefact, fixture,
   thesis/DOCX, contract (`TASKS.md`, `BACKLOG.md`), `README.md`, `AUDIT_REPORT.md` or
   `AUDIT_ANSWERS.md` change, and no source deletion/refactor.**
@@ -77,7 +84,7 @@ refactor was attempted**: every question below is recorded as `candidate` in
   registered **TD-288..TD-295** as `candidate`; updated D94-affected candidate evidence (**TD-134**,
   **TD-240**); refreshed D94-shifted refs in active candidate rows (mechanical delta, exact map in
   the cleanup-D94 review section); removed the cleanup-D93 review block (already archived verbatim
-  at `docs/engineering/archive/TECH_DEBT-HISTORY.md:2337-2349`) and appended the cleanup-D94 review
+  at `docs/engineering/archive/TECH_DEBT-HISTORY.md:2340-2352`) and appended the cleanup-D94 review
   section. Live table: **201 rows** (196 `candidate`, 3 `closed-by-note`, 2 `done`); archive closed
   rows: **88** (was 85).
 - `docs/engineering/archive/TECH_DEBT-HISTORY.md` (`d503ad1`): added the **TD-265**, **TD-270**,
@@ -108,9 +115,9 @@ Run in `.worktrees/chore-d94` (branch `chore/d94`, base `main` @ `37d8a90`; `git
 - `MYPY_CACHE_DIR=/tmp/chore-d94-mypy .venv/bin/mypy --strict src/socius_engine` ->
   `Success: no issues found in 116 source files`
 - `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract
-  tests/e2e -q -o addopts="" -p no:cacheprovider` -> `2173 passed, 1 skipped in 21.66s` (the named
+  tests/e2e -q -o addopts="" -p no:cacheprovider` -> `2173 passed, 1 skipped in 18.95s` (the named
   loopback-bind skip).
-- `make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1702 path-like tokens checked in 33
+- `make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1709 path-like tokens checked in 33
   docs; 26 allowlisted/historical`; both bench rows `stamped
   3067aaf1544166df7c3790f5d7d8070d617a4a6c; only docs/artefacts changed since` the summaries;
   gate-status README block matches 133 closed gates).
