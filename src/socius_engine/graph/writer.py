@@ -38,6 +38,7 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "speak": "T2_speak",
     "player_speak": "T23_player_speak",
     "introduce": "T25_introduce",
+    "player_introduce": "T27_player_introduce",
     "improv": "T17_improv_event",
     "knows_about": "T13_knows_about",
     "update_task": "T5_update_task",
@@ -594,6 +595,35 @@ class Writer:
         }
 
     @staticmethod
+    def _player_introduce_params(turn: ValidatedTurn, raw: dict[str, Any]) -> dict[str, Any]:
+        """Validate D94-D2 ``player_introduce`` params (per-observer claims written by T27)."""
+        player_key = raw.get("player_key")
+        if player_key is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        if not isinstance(player_key, str) or not player_key:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        try:
+            validate_key(player_key)
+        except ValueError:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+        name = raw.get("introduces_as")
+        if name is None:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        if not isinstance(name, str):
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        stripped = name.strip()
+        if not stripped or len(stripped) > 40:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        evidence = raw.get("evidence_event_id") or f"e_{turn.turn_id}:speak:0"
+        if not isinstance(evidence, str) or not evidence:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        return {
+            "player_key": player_key,
+            "introduces_as": stripped,
+            "evidence_event_id": evidence,
+        }
+
+    @staticmethod
     def _character_tick_params(raw: dict[str, Any]) -> dict[str, Any]:
         """Validate and normalise a ``character_tick`` action's params (D39-T2, C3; D45 N2).
 
@@ -922,6 +952,8 @@ class Writer:
             params.update(self._player_speak_params(action.params))
         if action.kind == "introduce":
             params.update(self._introduce_params(turn, action.params))
+        if action.kind == "player_introduce":
+            params.update(self._player_introduce_params(turn, action.params))
         if action.kind == "change_relation":
             params.update(self._change_relation_params(turn, action))
         if action.kind == "relation_note":

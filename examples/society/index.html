@@ -475,6 +475,17 @@
     return /^(player|narrator|system|world|engine):/.test(value == null ? "" : String(value));
   }
 
+  // D94-D6/TD-273: label a human participant as `you (<id>)`, never the raw `player:*` key.
+  function playerActorLabel(value) {
+    var raw = value == null ? "" : String(value);
+    if (!isPlayerActorKey(raw)) return raw;
+    var idx = raw.indexOf(":");
+    var prefix = idx >= 0 ? raw.slice(0, idx) : raw;
+    var rest = idx >= 0 ? raw.slice(idx + 1) : "";
+    if (prefix === "player" && rest) return "you (" + rest + ")";
+    return "you (" + (prefix || "player") + ")";
+  }
+
   function trustNodeEntries() {
     var agents = state.world && Array.isArray(state.world.agents) ? state.world.agents : [];
     var out = [];
@@ -1654,7 +1665,7 @@
     var speech = state.society && state.society.speech ? state.society.speech : null;
     var bySpeaker = speech && speech.by_speaker ? speech.by_speaker : {};
     var entries = Object.keys(bySpeaker).sort().map(function (key) {
-      return { key: key, count: Number(bySpeaker[key]) || 0 };
+      return { key: playerActorLabel(key), count: Number(bySpeaker[key]) || 0 };
     });
     if (!entries.length) {
       drawEmpty(ctx, w, h, "No speech yet");

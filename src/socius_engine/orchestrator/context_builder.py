@@ -21,7 +21,7 @@ from ..domain import (
     question_marker,
 )
 from ..domain.day_clock import TICKS_PER_DAY, day_for, phase_for, validate_ticks_per_day
-from ..domain.ontology import RouteEdge, route_edges_from_graph_edges
+from ..domain.ontology import RouteEdge, is_player_key, route_edges_from_graph_edges
 from ..domain.prompts_pl import (
     AFFORDANCE_LEGEND,
     CONTEXT_SECTION_ORDER,
@@ -274,7 +274,7 @@ class ContextBuilder:
                 continue  # tasks come from the typed read, not the slice
             elif node.label == "Event":
                 sections["ZDARZENIA"].append(line)
-            elif node.label in {"Agent", "Location", "Item"}:
+            elif node.label in {"Agent", "Location", "Item", "Player"}:
                 sections["RELACJE"].append(line)
                 (ring1 if depth <= 1 else ring2).append(line)
 
@@ -576,8 +576,10 @@ class ContextBuilder:
                 claims[key] = (learned, name.strip())
         directory = cls._directory_names(agent_directory)
         self_key = cls._normalise_agent_key(agent_key)
+        # D94-D2: Player nodes join the observer name map too; their true name is never read
+        # from props, only the observer's CALLS claim (or the neutral placeholder) is used.
         agent_keys = (
-            {cls._normalise_agent_key(n.key) for n in nodes if n.label == "Agent"}
+            {cls._normalise_agent_key(n.key) for n in nodes if n.label in {"Agent", "Player"}}
             | set(claims)
             | set(directory)
         )
@@ -638,7 +640,7 @@ class ContextBuilder:
                     mapping.setdefault(variant, display)
 
         for node in sorted(nodes, key=lambda item: item.key):
-            if node.label == "Agent":
+            if node.label in {"Agent", "Player"}:
                 _add(node.key, node.props.get("name"))
         for key, name in sorted(cls._directory_names(agent_directory).items()):
             _add(key, name)
@@ -666,10 +668,19 @@ class ContextBuilder:
 
     @staticmethod
     def _agent_ref(key: str, name: Any = None) -> str:
-        """D73-D1: render an agent as ``a:<key> (<display name>)`` with a key-only fallback."""
+        """D73-D1/D94-D2: render an Agent as ``a:<key> (<display>)`` and a Player as
+        ``player:<id> (<claim|nieznajomy>)`` (never with an ``a:`` prefix)."""
         raw = str(key).strip()
         if raw.startswith("a:"):
             raw = raw[2:]
+        if is_player_key(raw):
+            if name is _MISSING_AGENT_NAME:
+                display = ""
+            else:
+                display = name.strip() if isinstance(name, str) else ""
+            if not display:
+                display = PLACEHOLDER_UNKNOWN_AGENT
+            return f"{raw} ({display})"
         if name is _MISSING_AGENT_NAME:
             display = PLACEHOLDER_UNKNOWN_AGENT
         else:
@@ -724,7 +735,9 @@ class ContextBuilder:
         node_labels: Mapping[str, str] | None,
         agent_names: Mapping[str, Any] | None,
     ) -> str:
-        if cls._lookup_label(key, node_labels) != "Agent":
+        if cls._lookup_label(key, node_labels) not in {"Agent", "Player"} and not is_player_key(
+            key
+        ):
             return key
         return cls._agent_ref(key, cls._lookup_agent_name(key, agent_names))
 
@@ -843,7 +856,8 @@ class ContextBuilder:
         key = raw.strip()
         if len(key) > 2 and key[:2] in {"a:", "l:", "i:"}:
             key = key[2:]
-        if cls._lookup_label(key, node_labels) == "Agent":
+        label = cls._lookup_label(key, node_labels)
+        if label in {"Agent", "Player"} or is_player_key(key):
             return cls._agent_ref(key, cls._lookup_agent_name(key, agent_names))
         if display_names:
             name = display_names.get(key)
@@ -896,6 +910,13 @@ class ContextBuilder:
                 rendered = ",".join(f"{key}({ticks})" for key, ticks in exits) or "-"
                 line += f"|wyjscia={rendered}"
             return line + (f"|{prov}" if prov else "")
+        if node.label == "Player":
+            # D94-D2: a Player has its own GRACZ form; never an AGENT line and never its true
+            # ``name`` prop (only the observer's claim or the neutral placeholder).
+            return (
+                f"GRACZ {self._agent_ref(node.key, self._lookup_agent_name(node.key, agent_names))}"
+                f"|d={depth}" + (f"|{prov}" if prov else "")
+            )
         return (
             f"AGENT {self._agent_ref(node.key, self._lookup_agent_name(node.key, agent_names))}|d={depth}"
             + (f"|{prov}" if prov else "")

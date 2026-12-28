@@ -478,13 +478,19 @@ class SociusEngine:
         message: object,
         *,
         private: bool = False,
+        introduces_as: str | None = None,
     ) -> PlayerReceipt:
-        """D59-D2: queue a human dialogue event for the next tick (player actor, never an Agent).
+        """D59-D2/D94-D2: queue a human dialogue event for the next tick (player actor, never an
+        Agent).
 
         The message is validated now against the bound agent's snapshot through the same
         Grammar + Semantic validators (typed rejection with the validator code); accepted input
         is queued and committed at the next tick boundary (never applied mid-tick). ``private``
         selects ``visibility='PRIVATE'`` with ``owner_id`` = listener and no witness edges.
+        ``introduces_as`` (optional, 1..40 validated) claims the human's name in the same speech
+        event so listeners/witnesses learn it through per-observer ``CALLS`` claims; when it is
+        supplied the deterministic decision/context ids include it as an extra input part (ids
+        with ``introduces_as=None`` stay byte-identical to pre-D94).
         """
         player_id, agent_id, rejection = self._player_binding("dialogue", client_id)
         if rejection is not None:
@@ -493,6 +499,9 @@ class SociusEngine:
         target_text = target_agent_id if isinstance(target_agent_id, str) else str(target_agent_id)
         message_text = message if isinstance(message, str) else str(message)
         plain_target = target_text.strip()
+        extra_parts: tuple[str, ...] = (
+            ("introduces_as", str(introduces_as)) if introduces_as is not None else ()
+        )
         decision_id = deterministic_uuid(
             self.session_id,
             "player-talk",
@@ -501,6 +510,7 @@ class SociusEngine:
             plain_target,
             "private" if private else "public",
             message_text,
+            *extra_parts,
             "decision",
         )
         context_id = deterministic_uuid(
@@ -511,6 +521,7 @@ class SociusEngine:
             plain_target,
             "private" if private else "public",
             message_text,
+            *extra_parts,
             "context",
         )
         decision_uuid = UUID(decision_id)
@@ -571,6 +582,7 @@ class SociusEngine:
                 decision_id=decision_uuid,
                 context_id=context_uuid,
                 private=private,
+                introduces_as=introduces_as,
             )
             if validation.decision is None or validation.ctx is None:
                 return PlayerReceipt(

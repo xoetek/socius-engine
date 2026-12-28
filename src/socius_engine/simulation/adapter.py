@@ -2,8 +2,9 @@
 
 The adapter is the **only** seam between the deterministic orchestrator and any external world.
 It carries no LLM, no Cypher and no validation logic. ``AbstractEnvironmentAdapter`` supplies the
-shared idempotency ledger and tick-monotonicity guard; concrete adapters implement
-``_initialize`` / ``_get_observations`` / ``_apply_commands`` / ``_get_snapshot``.
+shared idempotency ledger, the tick-monotonicity guard and per-command dispatch fault isolation;
+concrete adapters implement ``_initialize`` / ``_get_observations`` / ``_apply_commands`` /
+``_get_snapshot``.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ __all__ = [
     "AbstractEnvironmentAdapter",
     "ActionType",
     "AdapterCapabilities",
+    "AdapterCommandFailures",
     "AdapterError",
     "AdapterNotInitialized",
     "AdapterProtocolError",
@@ -134,6 +136,25 @@ class CommandRejected(AdapterError):
     pass
 
 
+class AdapterCommandFailures(AdapterError):
+    """Partial dispatch failure: some commands failed while others applied or replayed.
+
+    Raised by ``AbstractEnvironmentAdapter.apply_actions`` when at least one command in the batch
+    succeeded (or replayed from the idempotency ledger) and at least one failed, so one bad
+    command never voids the rest of the batch.
+    """
+
+    def __init__(
+        self,
+        failures: Sequence[tuple[WorldCommand, BaseException]],
+        applied_ids: Sequence[str] = (),
+    ) -> None:
+        self.failures: tuple[tuple[WorldCommand, BaseException], ...] = tuple(failures)
+        self.applied_ids: tuple[str, ...] = tuple(applied_ids)
+        detail = "; ".join(f"{type(exc).__name__}: {exc}" for _cmd, exc in self.failures)
+        super().__init__(f"adapter rejected {len(self.failures)} command(s): {detail}")
+
+
 class CapabilityError(AdapterError):
     pass
 
@@ -223,25 +244,35 @@ class AbstractEnvironmentAdapter(ABC):
             raise StaleTickError(tick, self._last_applied_tick)
 
         result: list[str | None] = []
-        fresh: list[WorldCommand] = []
+        failures: list[tuple[WorldCommand, BaseException]] = []
+        applied_ids: list[str] = []
         for command in commands:
             if command.idempotency_key and command.idempotency_key in self._applied_keys:
-                result.append(self._applied_keys[command.idempotency_key])
-            else:
+                command_id = self._applied_keys[command.idempotency_key]
+                result.append(command_id)
+                applied_ids.append(command_id)
+                continue
+            # D94-D7: dispatch one command at a time so a single bad command cannot void the batch.
+            try:
+                fresh_ids = await self._apply_commands(tick, [command])
+                if len(fresh_ids) != 1:
+                    raise AdapterError("adapter returned a mismatched number of command ids")
+                command_id = fresh_ids[0]
+            except Exception as exc:
+                failures.append((command, exc))
                 result.append(None)
-                fresh.append(command)
+                continue
+            if command.idempotency_key:
+                self._applied_keys[command.idempotency_key] = command_id
+            result.append(command_id)
+            applied_ids.append(command_id)
 
-        if fresh:
-            fresh_ids = await self._apply_commands(tick, fresh)
-            if len(fresh_ids) != len(fresh):
-                raise AdapterError("adapter returned a mismatched number of command ids")
-            for command, command_id in zip(fresh, fresh_ids, strict=True):
-                if command.idempotency_key:
-                    self._applied_keys[command.idempotency_key] = command_id
-
-        iterator = iter(fresh_ids if fresh else [])
         self._last_applied_tick = tick
-        return [next(iterator) if cid is None else cid for cid in result]
+        if failures:
+            if not applied_ids:
+                raise failures[0][1]
+            raise AdapterCommandFailures(failures, applied_ids)
+        return [cid for cid in result if cid is not None]
 
     async def get_world_snapshot(self) -> WorldSnapshot:
         self._ensure_initialized()

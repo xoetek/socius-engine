@@ -669,6 +669,8 @@
     var text = raw == null ? "" : String(raw);
     if (!text) return "";
     var clean = stripHandle(text);
+    // D94-D6/TD-273: a player target renders as `you (alice)`, never the raw `player:*` key.
+    if (isPlayerActorKey(text) || isPlayerActorKey(clean)) return actorName(text);
     if (state.names.has(clean)) return state.names.get(clean);
     var info = state.agents.get(clean);
     if (info && info.name) return info.name;

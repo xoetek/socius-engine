@@ -141,6 +141,17 @@ class GraphRepository:
                 "neighbours": record["neighbours"] or [],
             }
 
+    async def player_nodes(self, player_keys: Iterable[str]) -> list[dict[str, Any]]:
+        """D94-D2: Player nodes by key, sorted by key (static ``player_nodes`` read)."""
+        keys = [str(key) for key in player_keys]
+        if not keys:
+            return []
+        query = read_query("player_nodes")
+        async with self._session() as session:
+            result = await session.run(query, player_keys=keys)
+            rows = [self._node_props(record["p"]) async for record in result]
+        return sorted(rows, key=lambda props: str(props.get("key", "")))
+
     async def agent_names(self) -> dict[str, str]:
         """D93: all agent keys → true names, for world-wide observer-scoped redaction."""
         query = read_query("agent_names")

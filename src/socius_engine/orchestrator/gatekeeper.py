@@ -39,7 +39,7 @@ from ..domain import (
     WriteOutcome,
     resolve_give_recipient,
 )
-from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
+from ..domain.ontology import RouteEdge, find_route, is_player_key, route_edges_from_graph_edges
 from ..domain.prompts_pl import (
     EVENT_SUMMARY_TEMPLATES,
     MA_DLUG,
@@ -245,6 +245,16 @@ def _base_actions(  # type: ignore[return]
             "owner_id": listener if private else None,
         }
         actions = [ValidatedAction(kind="speak", params=params)]
+        # D94-D5: a human Player listener is trust-neutral — only the speak action, no
+        # relation_note (no KNOWS edge to a non-Agent) and no introduce (T25 observers are
+        # Agents; the Player introduction path is T27 on the player speech path).
+        listener_node = (
+            next((n for n in ctx.nodes if n.key == listener), None) if ctx is not None else None
+        )
+        if is_player_key(listener) or (
+            listener_node is not None and listener_node.label == "Player"
+        ):
+            return tuple(actions)
         # D91-D5.2: emergent acquaintance in the same turn commit, only when co-located.
         if ctx is None:
             co_located = True

@@ -988,6 +988,15 @@ def _strip_handle(value: Any) -> str:
     return str(value) if value is not None else ""
 
 
+def _speaker_label(value: Any) -> str:
+    """D94-D6/TD-273: show a human speaker as ``you (<id>)``, never the raw ``player:*`` key."""
+    speaker = _strip_handle(value)
+    if speaker.startswith("player:"):
+        player_id = speaker[len("player:") :]
+        return f"you ({player_id})" if player_id else "you (player)"
+    return speaker
+
+
 def _command_row(command: Any) -> dict[str, Any]:
     action = command.action
     payload: dict[str, Any] = (
@@ -1360,7 +1369,7 @@ class DemoBridge:
                 dialogue = getattr(action, "dialogue", None)
                 if not isinstance(dialogue, str) or not dialogue.strip():
                     continue
-                speaker = _strip_handle(getattr(command, "agent_id", ""))
+                speaker = _speaker_label(getattr(command, "agent_id", ""))
                 utterance_count += 1
                 by_speaker[speaker] = by_speaker.get(speaker, 0) + 1
         speech = {

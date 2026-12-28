@@ -2,12 +2,16 @@
 // :Entity:Player node (never :Agent); target and bound agents must already exist (no phantom
 // target Agent). Location follows the bound agent's open LOCATED_IN; public speech snapshots
 // co-located Agent witnesses at $tick, private speech creates no witness edges.
+// D94-D3: the Player carries its current client binding (bound_agent_key) so T26/T2 can resolve
+// a Player's location from the bound agent's open stay; a re-bound client refreshes it ON MATCH.
 MATCH (t:Entity:Agent {key: $target_key})
 MATCH (b:Entity:Agent {key: $bound_agent_key})
 MERGE (p:Entity:Player {key: $player_key})
 ON CREATE SET p.id = $player_id, p.label = 'Player', p.name = $player_name,
   p.visibility = 'PUBLIC', p.source = $source, p.confidence = 1.0, p.schema_version = 1,
-  p.created_tick = $tick, p.updated_tick = $tick, p.version = 1
+  p.created_tick = $tick, p.updated_tick = $tick, p.version = 1,
+  p.bound_agent_key = $bound_agent_key
+ON MATCH SET p.bound_agent_key = $bound_agent_key
 MERGE (e:Entity:Event {key: 'e_' + $turn_id + ':speak:' + $idx})
 ON CREATE SET e.id = $event_id, e.label = 'Event', e.visibility = $visibility,
   e.owner_id = $owner_id, e.kind = 'dialogue', e.tick = $tick, e.summary = $summary,

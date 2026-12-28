@@ -196,6 +196,9 @@ class TurnRunner(TurnPlayerMixin):
                     "summary": str(event.payload.get("summary") or ""),
                 }
             )
+        # D94-D3: a Player referenced by the recent events/observations is added to the snapshot
+        # (read-only) so validation can target it and its line renders as GRACZ, not a raw key.
+        ctx = await self._with_player_nodes(ctx, event_rows)
         hint = await self._structured_hint()
         repository = getattr(self.retriever, "repository", None)
         routes_reader = getattr(repository, "routes", None)

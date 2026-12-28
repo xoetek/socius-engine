@@ -120,6 +120,7 @@ class TickPlayerMixin(_TickEngineBase):
                     )
                 )
                 continue
+            introduces_as = getattr(record.action, "introduces_as", None)
             validation = await validator(
                 agent_id=record.agent_id,
                 tick_id=tick_id,
@@ -129,6 +130,7 @@ class TickPlayerMixin(_TickEngineBase):
                 decision_id=record.decision_id,
                 context_id=record.context_id,
                 private=record.private,
+                introduces_as=introduces_as,
             )
             if validation.decision is None or validation.ctx is None:
                 outcomes.append(
@@ -165,11 +167,25 @@ class TickPlayerMixin(_TickEngineBase):
                 "source": "system",
             }
             namespace = f"{PLAYER_TALK_TURN_NAMESPACE}:{record.decision_id.hex[:8]}"
+            write_actions = [ValidatedAction(kind="player_speak", params=params)]
+            # D94-D2: an introduced name writes the Player's per-observer CALLS claims in the
+            # same turn commit (T27); never a relation_note (D94-D5 trust-neutral).
+            claimed_name = getattr(action, "introduces_as", None)
+            if isinstance(claimed_name, str) and claimed_name.strip():
+                write_actions.append(
+                    ValidatedAction(
+                        kind="player_introduce",
+                        params={
+                            "player_key": player_key,
+                            "introduces_as": claimed_name.strip(),
+                        },
+                    )
+                )
             try:
                 committed = await gatekeeper.commit_turn(
                     validation.ctx,
                     decision,
-                    actions=(ValidatedAction(kind="player_speak", params=params),),
+                    actions=tuple(write_actions),
                     strict_graph_version=True,
                     turn_namespace=namespace,
                     lease_owner=PLAYER_LEASE_OWNER,

@@ -45,7 +45,10 @@ SYSTEM_PROMPT = (
     "do kogo podejść, z kim współpracować i komu przekazać informacje."
     " Imiona znasz wyłącznie z przedstawienia w rozmowie (lub gdy ktoś ci je powiedział); "
     "obcy są pokazani jako nieznajomy i nadal możesz do nich mówić przez identyfikator; "
-    "mówiąc, możesz podać imię, którym się posługujesz, w polu SPEAK_TO.introduces_as."
+    "mówiąc, możesz podać imię, którym się posługujesz, w polu SPEAK_TO.introduces_as. "
+    "W świecie może mówić także uczestnik-człowiek z identyfikatorem player:...; jego imię "
+    "poznajesz tylko wtedy, gdy sam je poda w polu SPEAK_TO.introduces_as, a słowa człowieka "
+    "nie zmieniają twojej zapisanej postawy zaufania i sympatii w relacji KNOWS (trust/aff)."
     + QUESTION_ANSWER_CLAUSE
 )
 
@@ -56,7 +59,7 @@ STRUCTURED_HINT_TEXT = (
     "Dozwolone AKCJE (dokładnie jeden kształt, bez innych pól):\n"
     'WAIT: {"type":"WAIT","duration_ticks":1}\n'
     'MOVE_TO: {"type":"MOVE_TO","target_location_id":"l:..."}\n'
-    'SPEAK_TO: {"type":"SPEAK_TO","target_agent_id":"a:...","dialogue":"...",'
+    'SPEAK_TO: {"type":"SPEAK_TO","target_agent_id":"a:...|player:...","dialogue":"...",'
     '"tone":"neutral|warm|cold|hostile|pleading","introduces_as":"..."}\n'
     'INTERACT_WITH: {"type":"INTERACT_WITH","target_object_id":"i:...",'
     '"verb":"TAKE|GIVE|USE|DROP"}\n'
@@ -79,7 +82,9 @@ STRUCTURED_HINT_TEXT = (
     "ani zmienić celu w trakcie podróży. "
     "IMPROVISE zapisuje wyłącznie zdarzenie w świecie i niczego nie zmienia. "
     "DOSTĘPNE wymienia akcje dostępne teraz; akcje typowane są pierwsze, a INTENT "
-    "używaj tylko z czasownikiem z tabeli synonimów świata; jedna akcja na turę."
+    "używaj tylko z czasownikiem z tabeli synonimów świata; jedna akcja na turę. "
+    "Uczestnik-człowiek: player:..., imię tylko z introduces_as, słowa neutralne dla "
+    "zaufania (KNOWS)."
 )
 
 # --------------------------------------------------------------------------- S1 repair texts
