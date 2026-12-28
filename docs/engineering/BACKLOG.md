@@ -302,15 +302,108 @@ D93 + cleanup-D93 merge.
 8. **Out of scope for D94:** player↔player dialogue, filtered spectator projection (D59-D4
    parked), multiple bindings per agent, D90 transport, worldgen, thesis/DOCX.
 
-### D95 — dispatch and run health (`src/` + small `examples/` rider) — candidate, NOT authorized
+### D95 — dispatch, diagnostics and **lower degradation** (`src/` + small `examples/` rider) — candidate, NOT authorized
 
-TD-266 (S1 schema repair class `dialogue` + `PAY_GOLD`: 8 degraded ticks, 3 retries → `WAIT`),
-TD-271 (live snapshot transit-tick race → `__unplaced__` flash; `examples/`), TD-268 (per-agent
-activation score/reason counters in the trace so D91-D5.4 is verifiable), TD-274
-(`system_prompt_sha256` in trace rows), TD-269 (S2 `RELATIONSHIP_DELTA` observability: no Event,
-`last_reason` prose, staging tick, duplicate templates) — regroup at promotion; may be split.
+**Owner direction 2026-12-28:** "That is nice, we should aim for lower degrade I think." → **lowering
+the degraded rate is the headline objective of this gate**; the other run-health / observability
+riders follow if they fit, or split into a second gate at promotion.
 
----
+**Measured degradation accounting (architect, 2026-12-28):**
+
+| sample | ticks | turns | degraded turns | ticks with ≥1 degraded turn | error codes |
+|---|---:|---:|---:|---:|---|
+| D93 recorded pair post (seed 42, 20 agents) | 80 | 526 | **28 (5.32 %)** | 68 | `E_SCHEMA_TYPE` 157, `E_REPEATED_DIALOGUE` 6, `E_SCHEMA_MISSING_FIELD` 1 |
+| live demo run 2026-12-28 (`demo:42`, 47 ticks) | 47 | 260 | **23 (8.85 %)** | 18 (38 %) | `E_SCHEMA_TYPE` 91, `E_REF_UNKNOWN_NODE` 16, `E_STALE_SNAPSHOT` 6, `E_REPEATED_DIALOGUE` 4 |
+| D91 pair (reference) | 80 | — | 4 (0.72 %) | — | `E_SCHEMA_TYPE` 9 |
+
+A single degraded turn flags the whole tick, so tick-level rates exaggerate small samples; the
+turn-level rate (5–9 %) is the number to drive down. **One class dominates both samples:**
+`E_SCHEMA_TYPE: dialogue requires action SPEAK_TO` — the model attaches a `dialogue` field to a
+non-`SPEAK_TO` action (often `PAY_GOLD`), fails all attempts with the same error, and falls back to
+`WAIT` (TD-266). Second class in the live run: `E_REF_UNKNOWN_NODE [/action/target_agent_id]` on
+`SPEAK_TO` (16×; correlates with the player's lines — most plausibly NPCs trying to reply to
+`player:alice`, which D94 makes addressable; possibly also a display name used as a key under D93's
+`(nieznajomy)` rendering — undiagnosable today because the demo bridge records no rejection
+excerpts, TD-287). `E_STALE_SNAPSHOT` (6) and `E_REPEATED_DIALOGUE` (4–6) are the residual classes.
+
+**Owner suggestion 2026-12-28 — "maybe the non-dialogue actions should accept dialogue?" (architect
+evaluation: yes — this is the natural fix, and it is smaller than a repair rule because
+`AgentDecision.dialogue` already exists at the top level and the model is already using it).** The
+validator `AgentDecision._consistency` (`domain/decision.py:376-378`) rejects `decision.dialogue`
+unless the action is `SPEAK_TO`; the model keeps sending `dialogue` alongside `PAY_GOLD`/other
+actions because "say something **while** acting" is a natural intention. Instead of dropping the
+words, **make the utterance first-class on any action**:
+
+- **Schema**: relax `_consistency` — `AgentDecision.dialogue` (optional, 1..1200, the existing
+  field and the existing S1 schema slot) is allowed with **any** action; no new field on the
+  action models. `SPEAK_TO` keeps its required `action.dialogue` as the canonical speech (a
+  differing top-level `dialogue` is normalised/dropped in favour of `action.dialogue`, disclosed);
+  `tone`/`private`/`introduces_as` stay `SPEAK_TO`-only.
+- **Commit**: when a non-`SPEAK_TO` decision carries `dialogue`, the gatekeeper appends one
+  **`speak` write in the same turn commit** (the existing D91/D93 pattern — the same tuple that
+  already carries `introduce`/`relation_note`), reusing `T2_speak`: public Event
+  `e_<turn>:speak:<idx>`, actor + listener + co-located witnesses, `OCCURRED_AT`, deterministic
+  order, replay/digest unchanged when no `dialogue` is present. **Listener** = the action's own
+  target agent when it has one (`PAY_GOLD`, a GIVE-style `INTERACT_WITH` target), co-location
+  already enforced by the action; otherwise **no addressee** (broadcast to the room — the
+  `(do wszystkich)` form from D93). **Tone neutral, no `relation_note`** — the words are words;
+  trust stays with the action's own semantics (record this decision). **Public only** (private
+  speech stays `SPEAK_TO`/player `private=True`).
+- **Stimulus**: the appended speech event wakes its listener + co-located witnesses on the next
+  tick like any `SPEAK_TO` (the stimulus enqueue must see the turn's appended speech write, not
+  only a `SpeakTo` command — design point for the gate).
+- **Prompt/contract**: one short clause — "you may add an optional `dialogue` to any action; it is
+  spoken alongside the action; `SPEAK_TO` keeps its own dialogue and tone" — and the
+  `dialogue requires action SPEAK_TO` validator message disappears. Schema + prompt move →
+  `pair_required` (D95 already runs a pair).
+- **Baseline-fail tests**: `PAY_GOLD` + `dialogue` commits in one attempt as payment **and** a
+  dialogue Event (no `E_SCHEMA_TYPE`, no `WAIT` fallback); `MOVE_TO` + `dialogue` creates the move
+  events + a broadcast speech event; no `dialogue` → byte-identical digest as today; `SPEAK_TO`
+  unchanged; witness/listener edges match the `SPEAK_TO` rules; replay deterministic.
+- **Risk to watch in the pair**: the model may start attaching `dialogue` to most actions →
+  speech/stimulus volume up, tokens up; measure and disclose. This **replaces the "drop the stray
+  `dialogue`" repair rule** for this class (a repair fallback stays only for genuinely malformed
+  shapes, e.g. `tone` on a non-`SPEAK_TO` action).
+
+**Scope (regroup/split at promotion; the degradation repair is the core):**
+
+1. **Schema-repair rule for the `dialogue` + non-`SPEAK_TO` class (TD-266, headline).** Deterministic
+   repair in the turn normaliser/repair path before failing: if a valid non-`SPEAK_TO` action carries
+   a stray `dialogue` (and no `SPEAK_TO`-only fields), **drop the stray field and commit the action
+   it validated as** (record the dropped field in diagnostics — `dropped_key_histogram`-style),
+   rather than burning three retries on `E_SCHEMA_TYPE` and falling back to `WAIT`. If the payload is
+   otherwise a bare `WAIT`/unknown with `dialogue` + `target_agent_id` present, **coerce to
+   `SPEAK_TO`** (keep the words). Exact rule table recorded in the gate evidence; baseline-fail
+   tests: the two observed shapes (`dialogue` + `PAY_GOLD`, `dialogue` + other) commit in one
+   attempt, the intent is preserved, no silent field loss.
+2. **Unknown-target repair (D93/D94 follow-through).** Diagnose the 16 `E_REF_UNKNOWN_NODE` cases
+   first: add `--capture-rejections` to the demo bridge (or enable it by default in the trace,
+   bounded excerpt — **TD-287**), so the attempted `target_agent_id` lands in the trace. Then the
+   deterministic repair: resolve a `target_agent_id` given as a **display name/claim visible to the
+   actor** to that agent's key when unambiguous (D93's names make name-as-key a natural model slip);
+   `player:alice` addressing is D94's job. Tests: name → key resolution (unambiguous only, refusal
+   otherwise); unknown target still a typed refusal.
+3. **Residual classes (measure, do not hide).** `E_TRUNCATED` (provider stop at `max_tokens`),
+   `E_REPEATED_DIALOGUE`, `E_STALE_SNAPSHOT`/`G3` conflicts — report counts before/after; no
+   threshold invented (owner dropped a hard per-run threshold before; the goal is honest reduction).
+4. **Acceptance measurement.** A recorded 80-tick pair (seed 42, D77 protocol v2, 12 M cap, base
+   `main` vs post) — or two seeds if budget allows — with the **degraded-turn rate** and per-code
+   histogram before/after, the goal being **≤ 1 % degraded turns** and the `dialogue + non-SPEAK_TO`
+   class at **0**; a miss is disclosed with causes (no retry-loop, no gate weakening). The 2026-12-28
+   live-run trace is the motivating sample; the gate re-verifies on a pair.
+5. **Observability / run-health riders (fold here or split):** TD-268 (per-agent activation
+   score/reason counters in the trace), TD-274 (`system_prompt_sha256` in trace rows), TD-269 (S2
+   `RELATIONSHIP_DELTA` observability: Event/`last_reason` prose/staging tick/duplicate templates),
+   TD-271 (`examples/` live transit snapshot tick race).
+
+**Out of scope:** D94 player addressability/dispatch (in flight); new social/world mechanics (the
+Living world roadmap D96+); prompt-clause rewrites beyond what the repair table needs (any prompt
+move → `pair_required`); thesis/DOCX; new dependencies.
+
+**Promotion rule:** promote after **D94 + cleanup-D94**; decide there whether to keep one gate or
+split the repair (D95) from the observability riders (D95-b). A fresh `/survey-src` precedes the
+promotion.
+
 
 ## Living world roadmap (owner direction 2026-12-27) — generations, age, gender, courtship, pregnancy, birth, death, new locations — planned; NOT authorized
 
