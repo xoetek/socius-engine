@@ -384,6 +384,8 @@ def test_health_reports_replay_mode_and_tick(replay: _ReplayServer) -> None:
         "max_wall_minutes",
         "max_tokens",
         "tokens_counted_scope",
+        "capture_rejections",
+        "rejection_excerpt_chars",
         "rewind_count",
         "player",
         "bound_agent",

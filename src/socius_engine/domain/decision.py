@@ -302,6 +302,18 @@ class AgentTurnReport(BaseModel):
     def conflict_retry(self) -> int:
         return self.diagnostics.conflict_retry
 
+    @property
+    def repair_applications(self) -> dict[str, int]:
+        return self.diagnostics.repair_applications
+
+    @property
+    def target_name_repairs(self) -> int:
+        return self.diagnostics.target_name_repairs
+
+    @property
+    def appended_speech(self) -> dict[str, str]:
+        return self.diagnostics.appended_speech
+
 
 class ActivationPlan(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -374,8 +386,10 @@ class AgentDecision(BaseModel):
 
     @model_validator(mode="after")
     def _consistency(self) -> AgentDecision:
-        if self.dialogue and self.action.type != "SPEAK_TO":
-            raise ValueError("dialogue requires action SPEAK_TO")
+        # D95-D2.1: the top-level ``dialogue`` is legal on any action (spoken alongside the
+        # action as an appended public ``speak`` write). ``SPEAK_TO`` keeps its required
+        # ``action.dialogue`` as canonical speech; ``tone``/``private``/``introduces_as`` stay
+        # SPEAK_TO-only fields on the action models (extra=forbid keeps them typed errors).
         if self.action.type in {"BEGIN_TASK", "COMPLETE_TASK"} and not self.task_ref:
             raise ValueError("task_ref required for BEGIN_TASK/COMPLETE_TASK")
         from .actions import MemoryProposalKind

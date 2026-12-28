@@ -307,6 +307,19 @@ def _contains_cypher_token(value: object) -> bool:
     return any(token in text for token in CYPHER_TOKENS)
 
 
+def _with_visible_agent_keys(hint: str, ctx: GraphContext) -> str:
+    """D95-D3.3: append the visible addressable agent keys to an unknown-target hint (<=300)."""
+    keys = sorted(
+        f"a:{node.key}" if node.label == "Agent" else str(node.key)
+        for node in ctx.nodes
+        if node.label in {"Agent", "Player"}
+    )
+    if not keys:
+        return hint
+    suffix = "; visible targets: " + ", ".join(keys)
+    return (hint + suffix)[:300]
+
+
 def _cypher_leak_pointer(decision: AgentDecision) -> str:
     """Deterministic JSON pointer naming the first leaking field (D51 I3, D52 A4)."""
     action = decision.action
@@ -328,6 +341,9 @@ def _cypher_leak_pointer(decision: AgentDecision) -> str:
         return "/action/dialogue"
     if _contains_cypher_token(getattr(action, "introduces_as", "")):
         return "/action/introduces_as"
+    # D95-D2.4: a leaking decision-level dialogue (on any action) points at /dialogue.
+    if _contains_cypher_token(decision.dialogue):
+        return "/dialogue"
     return "/rationale"
 
 
@@ -654,6 +670,8 @@ class SemanticValidator:
                     if unknown_code is ErrorCode.E_REF_UNKNOWN_AGENT
                     else "every id must exist in the EGO-SUBGRAPH; never invent ids"
                 )
+                if field == "target_agent_id" and action.type in {"SPEAK_TO", "PAY_GOLD"}:
+                    repair_hint = _with_visible_agent_keys(repair_hint, ctx)
                 return self._fail(
                     unknown_code,
                     f"/action/{field}",

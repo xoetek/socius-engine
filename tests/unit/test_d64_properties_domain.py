@@ -748,6 +748,13 @@ _DIAGNOSTIC_STRATEGIES = {
     "transport_cause": st.one_of(st.none(), st.text(alphabet="abc :", min_size=1, max_size=40)),
     "finish_reason": st.one_of(st.none(), st.sampled_from(["stop", "length"])),
     "conflict_retry": st.integers(min_value=0, max_value=5),
+    "repair_applications": _COUNTER_DICT,
+    "target_name_repairs": st.integers(min_value=0, max_value=50),
+    "appended_speech": st.dictionaries(
+        st.text(alphabet="ae0123456789:", min_size=1, max_size=16),
+        st.text(alphabet="abcąćę ", min_size=1, max_size=20),
+        max_size=3,
+    ),
 }
 
 
@@ -843,8 +850,9 @@ def test_digest_ignores_system2_arrival_ingress_player_and_adapter_observability
 @settings(derandomize=True, database=None, deadline=None, max_examples=40)
 @given(data=st.data())
 def test_digest_ignores_every_turn_diagnostic_field(data: st.DataObject) -> None:
-    """INV-DIGEST-3: all 18 ``TurnDiagnostics`` fields (including conflict_retry,
-    finish_reason and transport_cause) are excluded as one unit from ``deterministic_digest``."""
+    """INV-DIGEST-3: all ``TurnDiagnostics`` fields (including D95's repair_applications,
+    target_name_repairs and appended_speech) are excluded as one unit from
+    ``deterministic_digest``."""
     assert set(_DIAGNOSTIC_STRATEGIES) == set(TURN_DIAGNOSTIC_FIELDS)
     mutations = [
         (name, _DIAGNOSTIC_STRATEGIES[name], _diagnostics_mutator(name))

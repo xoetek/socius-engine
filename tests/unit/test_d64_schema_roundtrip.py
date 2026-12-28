@@ -72,6 +72,9 @@ _DIAGNOSTICS = TurnDiagnostics(
     transport_cause="TimeoutError: timeout",
     finish_reason="stop",
     conflict_retry=1,
+    repair_applications={"empty_speak_to": 1},
+    target_name_repairs=2,
+    appended_speech={"e_d64:7:kael:speak:2": "Zapłacone, dziękuję."},
 )
 
 
@@ -275,8 +278,8 @@ def test_agent_turn_report_roundtrips_and_exposes_flat_compat_surface() -> None:
     report = _agent_turn_report()
     blank = TurnDiagnostics()
 
-    # All 18 diagnostic fields are populated with non-default values.
-    assert len(TURN_DIAGNOSTIC_FIELDS) == 18
+    # All 21 diagnostic fields (18 + D95's three) are populated with non-default values.
+    assert len(TURN_DIAGNOSTIC_FIELDS) == 21
     for name in TURN_DIAGNOSTIC_FIELDS:
         assert getattr(_DIAGNOSTICS, name) != getattr(blank, name), name
         assert getattr(report, name) == getattr(_DIAGNOSTICS, name), name
@@ -304,11 +307,15 @@ def test_agent_turn_report_roundtrips_and_exposes_flat_compat_surface() -> None:
     assert flat_report.diagnostics == _DIAGNOSTICS
 
     # The flat model_copy compatibility path updates the sub-model without touching the base.
-    copied = report.model_copy(update={"conflict_retry": 2, "finish_reason": "length"})
+    copied = report.model_copy(
+        update={"conflict_retry": 2, "finish_reason": "length", "target_name_repairs": 3}
+    )
     assert copied.conflict_retry == 2
     assert copied.finish_reason == "length"
     assert copied.diagnostics.conflict_retry == 2
     assert copied.diagnostics.finish_reason == "length"
+    assert copied.diagnostics.target_name_repairs == 3
+    assert report.target_name_repairs == 2
     assert report.conflict_retry == 1
     assert report.finish_reason == "stop"
 

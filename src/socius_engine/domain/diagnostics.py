@@ -151,6 +151,15 @@ class TurnDiagnostics(BaseModel):
     finish_reason: str | None = Field(None, max_length=40)
     # In-turn regenerations after a REGENERATE-class commit conflict (0 or 1).
     conflict_retry: int = Field(0, ge=0)
+    # D95-D3.1: deterministic residual-shape repair applications by rule name
+    # (e.g. ``empty_speak_to``, ``dialogue_overridden``, ``blank_dialogue_dropped``).
+    repair_applications: dict[str, int] = Field(default_factory=dict)
+    # D95-D3.3: unambiguous display-name/claim -> agent-key target repairs (count).
+    target_name_repairs: int = Field(0, ge=0)
+    # D95-D2.2: committed dialogue-on-action speech writes: event key -> spoken text (<=400).
+    # The key shape is ``e_<turn>:speak:<idx>`` (T2_speak); empty when the decision carried no
+    # decision-level dialogue on a non-SPEAK_TO action.
+    appended_speech: dict[str, str] = Field(default_factory=dict)
 
 
 TURN_DIAGNOSTIC_FIELDS: tuple[str, ...] = tuple(TurnDiagnostics.model_fields)

@@ -7,6 +7,7 @@ Neo4j fixture, which lazily imports ``testcontainers`` so a unit-only run never 
 from __future__ import annotations
 
 import json
+import os
 import sys
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -33,6 +34,20 @@ WORLD = Path(__file__).resolve().parents[1] / "world" / "demo_v1.json"
 
 @pytest.fixture(scope="session")
 def neo4j_container() -> Iterator[Any]:
+    # Sandboxed role runs allow loopback only on 7474/7687/7688, so testcontainers' random
+    # mapped port is unreachable; an explicit external test Neo4j (same auth, database neo4j)
+    # lets the integration suite run there without changing any test semantics.
+    external = os.environ.get("SOCIUS_TEST_NEO4J_URI")
+    if external:
+        url = str(external)
+
+        class _ExternalNeo4j:
+            def get_connection_url(self) -> str:
+                return url
+
+        yield _ExternalNeo4j()
+        return
+
     from testcontainers.neo4j import Neo4jContainer  # type: ignore[import-untyped]  # lazy: unit runs don't need Docker
 
     with Neo4jContainer("neo4j:5.26-community", password="testpass") as container:

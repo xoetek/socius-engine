@@ -34,6 +34,7 @@ __all__ = [
     "normalise_action_envelope",
     "normalise_decision_payload",
     "normalise_dialogue",
+    "repair_residual_shapes",
 ]
 
 # D16-T1: the closed envelope of each concrete action model. Keeping only these keys inside
@@ -235,10 +236,14 @@ def normalise_action_envelope(
        never overwritten; conflicting aliases are left to the validator;
     2. **action → decision** (D20-T1): if the decision-level ``rationale`` is absent/empty and
        ``action.<TYPE>.rationale`` is a non-empty string, copy it up; the same for ``dialogue`` on
-       ``SPEAK_TO``. This is the class D16 measured as the residual: the model put its reason in
-       the action and omitted the required decision-level field;
+       ``SPEAK_TO``. D95-D2: the same hoist keeps the words of an action-level ``dialogue`` on a
+       **non-``SPEAK_TO``** action (no action model gains a ``dialogue`` field); when the decision
+       already carries a non-empty ``dialogue``, the action-level copy is dropped and counted;
     3. **decision → action** (D16-T1): if ``action.rationale`` is absent/empty and the decision
-       level carries a non-empty ``rationale``, move that value in (same for ``action.dialogue``).
+       level carries a non-empty ``rationale``, move that value in (same for ``action.dialogue`` on
+       ``SPEAK_TO``). D95-D2.1: a differing non-empty decision-level ``dialogue`` on ``SPEAK_TO``
+       is normalised to the canonical ``action.dialogue`` (``action`` wins, counted in
+       ``counters["dialogue_overridden"]``).
 
     ``tone`` (D41-T4) is presentational: an unknown value on ``SPEAK_TO`` is coerced to
     ``"neutral"`` and counted in ``counters["tone_unknown"]`` when an accumulator is supplied. A
@@ -276,6 +281,16 @@ def normalise_action_envelope(
                     continue
                 if key in fields:
                     kept[key] = value
+                elif key == "dialogue" and raw_type != "SPEAK_TO":
+                    # D95-D2: no action model gains a dialogue field; the words ride the
+                    # decision-level optional dialogue (hoisted when free, else dropped).
+                    if not _non_empty_text(cleaned.get("dialogue")) and _non_empty_text(value):
+                        cleaned["dialogue"] = value
+                        if hoisted is not None:
+                            hoisted["dialogue"] = hoisted.get("dialogue", 0) + 1
+                    else:
+                        name = "action.dialogue"
+                        histogram[name] = histogram.get(name, 0) + 1
                 else:
                     name = f"action.{key}"
                     histogram[name] = histogram.get(name, 0) + 1
@@ -312,8 +327,60 @@ def normalise_action_envelope(
                 kept["dialogue"] = cleaned["dialogue"]
                 if hoisted is not None:
                     hoisted["action.dialogue"] = hoisted.get("action.dialogue", 0) + 1
+            # D95-D2.1: SPEAK_TO keeps its required action.dialogue as canonical speech; a
+            # differing non-empty decision-level dialogue is normalised to the action value.
+            if (
+                kept.get("type") == "SPEAK_TO"
+                and _non_empty_text(kept.get("dialogue"))
+                and cleaned.get("dialogue") != kept.get("dialogue")
+            ):
+                if _non_empty_text(cleaned.get("dialogue")) and counters is not None:
+                    counters["dialogue_overridden"] = counters.get("dialogue_overridden", 0) + 1
+                cleaned["dialogue"] = kept["dialogue"]
             cleaned["action"] = kept
     return cleaned, dict(sorted(histogram.items()))
+
+
+def repair_residual_shapes(
+    payload: dict[str, Any], *, repairs: dict[str, int] | None = None
+) -> dict[str, Any]:
+    """D95-D3.1: deterministic repair table for the residual schema shapes (pure, value-safe).
+
+    Two shapes remain genuinely malformed after the D2 schema relaxation and are repaired here
+    instead of burning the retry budget and degrading to ``WAIT``:
+
+    R3 ``empty_speak_to``: a ``SPEAK_TO`` whose present ``action.dialogue`` is blank (after the
+    D20 hoists found nothing non-blank at either level) has no words to speak; it is repaired to
+    ``WAIT`` (``duration_ticks=1``, the same deterministic fallback the degraded turn would have
+    produced) and the target is dropped. A *missing* ``action.dialogue`` stays
+    ``E_SCHEMA_MISSING_FIELD`` (the repair prompt names the missing field).
+    R5 ``blank_dialogue_dropped``: a blank/whitespace decision-level ``dialogue`` on a
+    non-``SPEAK_TO`` action carries no speech and is dropped (the action itself is untouched).
+
+    The SPEAK_TO-only field drop (``tone``/``private``/``introduces_as`` on a non-``SPEAK_TO``
+    action) is applied by :func:`normalise_action_envelope` and recorded in the dropped-key
+    histogram (R1). Every repair is counted in ``repairs`` when an accumulator is supplied.
+    """
+    action = payload.get("action")
+    out = payload
+    if isinstance(action, dict) and action.get("type") == "SPEAK_TO":
+        raw_dialogue = action.get("dialogue")
+        if isinstance(raw_dialogue, str) and "dialogue" in action and not raw_dialogue.strip():
+            rationale = action.get("rationale") or payload.get("rationale") or "decyzja"
+            out = dict(out)
+            out["action"] = {"type": "WAIT", "duration_ticks": 1, "rationale": rationale}
+            out.pop("dialogue", None)
+            if repairs is not None:
+                repairs["empty_speak_to"] = repairs.get("empty_speak_to", 0) + 1
+            return out
+    if isinstance(action, dict) and action.get("type") != "SPEAK_TO":
+        raw_dialogue = out.get("dialogue")
+        if isinstance(raw_dialogue, str) and not raw_dialogue.strip():
+            out = dict(out)
+            out.pop("dialogue", None)
+            if repairs is not None:
+                repairs["blank_dialogue_dropped"] = repairs.get("blank_dialogue_dropped", 0) + 1
+    return out
 
 
 def action_field_names(action_type: str | None) -> tuple[str, ...]:

@@ -718,9 +718,11 @@ async def test_speak_target_guard_derives_target_from_targets_first_entry(
 
 
 @pytest.mark.parametrize("targets", [[], "barris", {"0": "barris"}, None])
-async def test_speak_target_guard_without_usable_target_uses_empty_target_key(
+async def test_speak_target_guard_without_usable_target_skips_guard_and_commits_t2(
     targets: Any,
 ) -> None:
+    """D95-D2.2: a broadcast appended speak (no named addressee) has no target to co-location
+    guard; the T26 guard is skipped and T2_speak commits the broadcast Event."""
     action = _action("speak", targets=targets, summary="Cześć.")
     turn = _turn(action, tick=5)
     driver = _FakeDriver(
@@ -730,8 +732,7 @@ async def test_speak_target_guard_without_usable_target_uses_empty_target_key(
         }
     )
     await Writer(driver)._apply(driver.tx(), turn, action, 0)
-    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T2_speak"]
-    assert driver.calls[0][1] == {"agent_key": "kael", "target_key": "", "tick": 5}
+    assert [name for name, _ in driver.calls] == ["T2_speak"]
 
 
 async def test_player_speak_target_guard_uses_bound_agent_and_commits_t23() -> None:

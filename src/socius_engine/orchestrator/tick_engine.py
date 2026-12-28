@@ -624,8 +624,9 @@ class TickEngine(
         self.tick_player_turns[tick_id] = player_inputs_tuple
 
         # D46-T1: committed SPEAK_TO re-enters the event queue for the next tick (target +
-        # witnesses read from the committed Event's PARTICIPATED_IN edges).
-        await self._ingest_speech_stimuli(tick_id, commands)
+        # witnesses read from the committed Event's PARTICIPATED_IN edges). D95-D2.3: the same
+        # applies to appended dialogue-on-action speech writes recorded on the turn reports.
+        await self._ingest_speech_stimuli(tick_id, commands, reports)
         _mark_stage("turns")
 
         # D39-T3: engine-initiated character dynamics for every agent (ACTIVE and ASLEEP) once

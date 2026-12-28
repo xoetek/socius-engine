@@ -33,6 +33,9 @@ class PreparedTurn:
     # D62-D3: graph version the snapshot was read at; passed to SemanticValidator.validate so a
     # stale prepared snapshot (ctx.graph_version differs) is refused with E_CONTEXT_STALE.
     expected_graph_version: int | None = None
+    # D95-D3.3: world-wide key -> true-name directory for the observer-scoped display map used by
+    # the unambiguous display-name -> key target repair (optional; fakes may omit it).
+    agent_directory: Mapping[str, str] | None = None
 
 
 @dataclass
