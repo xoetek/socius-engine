@@ -19417,3 +19417,56 @@ full cleaner -> auditor cleanup per D84-D1). Next after cleanup-D96: Living worl
 (demo clock theme, `examples/`-only, cleanup-skip).
 
 ---
+
+---
+
+## cleanup-D96 acceptance and merge record (architect, cleanup Round cleanup-D96-R1 PASS)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round cleanup-D96-R1 (`Gate: cleanup-D96`), audited commit
+`59bc0de5f8f6f80b5bcb66f707c8c58f1bed908a`, branch tip
+`78d0cce5691f6615e452f43ee233c048ef3e7804` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp (register/archive/docs
+only)`. First-round PASS, no remediation.
+
+**Cleanup scope.** Docs/register/archive-only, benchmark-neutral (`6303480` register/archive,
+`59bc0de` handoff): TD-301..TD-305 registered as `candidate` (Settings clock defaults vs
+`day_clock` constants; three-layer validation duplication; `WorldStateSnapshot`/`TraceView` clock
+config persistence; single-pass `clock_for`; shared clock-field model); 48 existing active rows
+refreshed (line/sed refs + disclosed TD-105/TD-107/TD-048/TD-149/TD-220/TD-280/TD-240 evidence
+updates, no status changes); live table 204 -> 209 rows (204 candidate + 3 closed-by-note + 2
+done), archive closed rows still 90; cleanup-D95 review block moved verbatim into
+`archive/TECH_DEBT-HISTORY.md`. Diff `main...HEAD` = `CLEANUP_ANSWERS.md`, `TECH_DEBT.md`,
+`archive/TECH_DEBT-HISTORY.md` (+120/-170) — no `src/`, tests, benchmarks, docs-contract or
+artefact change. Approval queue unwritable in the cleaner worktree (`EPERM`), so no ambiguous
+deletion/refactor was attempted; all open questions are candidates.
+
+**Checks (auditor round, reproduced from the worktree).** `make audit` 0 fail, 0 warn, 12 info
+(dead-ref 1761 in 33 docs, 26 allowlisted/historical; gate-status block matches 137 closed gates);
+`ruff check` clean, `ruff format --check` 347 files; mypy strict clean (116 source files);
+`pytest tests/unit tests/contract tests/e2e` **2306 passed, 1 skipped**; integration/concurrency
+not re-run (docs/register/archive-only diff, no `src/` or test change).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my7flpye-e5da` (`--gate cleanup-D96`),
+`--by human`, note: owner standing delegation 2026-12-27 (remaining queue + Living world roadmap);
+`merge-gate.sh --require-human-approval chore/d96` -> `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`4c5a16cac7e5801a0deb1f30408a813f9d1888c9` (`--no-ff` of `chore/d96` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d96^{tree}
+# e830685fe93dfa0b30e7a2b178d60169c4c3a56a == e830685fe93dfa0b30e7a2b178d60169c4c3a56a (identical)
+$ git diff --name-status 59bc0de..78d0cce
+M	docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `524c9ed..4c5a16c`.
+
+**Post-merge.** `.worktrees/chore-d96` removed; branch `chore/d96` deleted; cleanup-D96 merged —
+no active gate; next: fresh read-only `/survey-src`, then Living world roadmap **D96-a** (demo
+clock theme, `examples/`-only, cleanup-skip eligible) promoted. Board: 138 closed gates.
+
+---
+
