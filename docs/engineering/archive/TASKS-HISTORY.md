@@ -18482,3 +18482,55 @@ next after cleanup-D93.
 
 ---
 
+---
+
+---
+
+## cleanup-D93 acceptance and merge record (architect, cleanup Round D93-R2 after Round D93-R1 PARTIAL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D93-R2 (`Gate: cleanup-D93`), audited commit
+`a9b3ab71c307cd13d06f55ecd3b890f74516d387`, branch tip
+`20cbfbe3c2b46508fcff71a3056a4be55625d112` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, `Benchmark: neutral — no re-stamp (docs/register/archive
+only)`.
+
+**Round D93-R1 PARTIAL and remediation.** R1 verified the cleanup as pure docs/register/archive
+with all checks green but flagged two cleaner-owned documentation defects: (1) a stale dead-ref
+figure in `CLEANUP_ANSWERS.md` (`1667` vs the actual `1659 path-like tokens checked in 33 docs`);
+(2) two unescaped `|` characters breaking `TECH_DEBT.md` rows TD-218 and TD-284. Remediation
+`aefe2ee` (escape pipes) + `a9b3ab7` (refresh `CLEANUP_ANSWERS.md`) → R2 PASS, no findings.
+
+**Cleanup scope.** Docs/register/archive-only, benchmark-neutral: `de825d1` closed **TD-160**
+(`recent_events_targets` — now one prompt-path query), registered D93 candidates **TD-278..TD-286**,
+refreshed shifted line refs, archived the D91 review block in `archive/TECH_DEBT-HISTORY.md`;
+`becfe94` `CLEANUP_ANSWERS.md` (`Gate: cleanup-D93`, `Verdict: READY`, `Benchmark: neutral`); R1
+remediation. No `src/**`, `tests/**`, `benchmarks/**`, world/scenario/fixture, thesis/DOCX,
+`README.md`, `TASKS.md`, `BACKLOG.md` change.
+
+**Checks (auditor round).** `make audit` → 0 fail, 0 warn, 12 info (dead-ref `1659 path-like
+tokens checked in 33 docs`); benchmark-neutral stamp; register integrity green.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my6k36ef-9cb8` (`--gate cleanup-D93`),
+`--by human`, note: owner standing delegation 2026-12-27 (remaining queue + Living world roadmap);
+`merge-gate.sh --require-human-approval chore/d93` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`e0e5c126ef1b143f03ac658a58222c4064fe88da` (`--no-ff` of `chore/d93` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d93^{tree}
+# aab40a714b66843697d1042ab5f02abbc9c86734 == aab40a714b66843697d1042ab5f02abbc9c86734 (identical)
+$ git diff --name-only a9b3ab7..e0e5c12
+docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `bbd7aeb..e0e5c12`.
+
+**Post-merge.** `.worktrees/chore-d93` removed; branch `chore/d93` deleted; cleanup-D93 merged —
+**D94 (player as a distinct, contactable speaker — owner option B) promoted and opened**. Board:
+132 closed gates.
+
+---
+
