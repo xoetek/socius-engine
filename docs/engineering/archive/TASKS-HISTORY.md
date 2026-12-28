@@ -18838,3 +18838,266 @@ $ make audit
 
 ---
 
+---
+
+---
+
+# D95 (active) — lower degradation + dialogue on any action
+
+**Purpose (owner direction 2026-12-28).** The 2026-12-28 live run (`demo:42`, 47 ticks) was 18/47
+ticks degraded (23/260 turns = 8.85 %) and the D93 recorded pair 28/526 turns (5.32 %) — both
+dominated by **one class**: `E_SCHEMA_TYPE: dialogue requires action SPEAK_TO` (91 live / 157 in
+the pair), the model attaching a `dialogue` field to a non-`SPEAK_TO` action; it fails all retries
+and falls back to `WAIT`. Owner direction: **"we should aim for lower degrade"**; owner suggestion:
+**"maybe the non-dialogue actions should accept dialogue?"** → instead of discarding the words,
+`AgentDecision.dialogue` (already a top-level optional field) becomes legal on **any** action and
+is committed as speech alongside the action. Residual noisemakers: 16 `E_REF_UNKNOWN_NODE` on
+`target_agent_id` (unknown target — display name used as a key, or hallucinated), 6
+`E_STALE_SNAPSHOT`, 4 `E_REPEATED_DIALOGUE`, 1 `E_TRUNCATED`; the demo bridge records no rejection
+excerpts (TD-287), so the attempted payload cannot be diagnosed from a live trace.
+**Touches `src/` → full cleaner → auditor cleanup after merge.**
+
+**Decisions (architect, 2026-12-28 at promotion under the owner's standing delegation):**
+
+- **D95-D1 — boundary.** Writes: `src/socius_engine/**`, `tests/**`, `benchmarks/results/**`
+  (post arm, manifest pair, mock re-stamp), `docs/engineering/AUDIT_ANSWERS.md`, and a small
+  `examples/bridge/server.py` rider for **TD-287** (`--capture-rejections` flag) only — disclose.
+  `ImplementerWrite: benchmarks/results` (bench-stamp rule). `tools/prompt_manifest.py`,
+  `benchmarks/harness/ab_external.py`/`metrics.py` only if strictly needed (disclose each line).
+  No other `examples/**`, no `world/**`, `scenarios/**`, `migrations/**`, `automation/**`,
+  `Makefile`, no new dependency, no thesis/DOCX, no
+  `README.md`/`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`.
+- **D95-D2 — dialogue rides any action (owner suggestion 2026-12-28).**
+  1. **Schema**: relax `AgentDecision._consistency` (`domain/decision.py:376-378`) so the existing
+     top-level optional `dialogue: str | None` (1..1200) is allowed with **any** action; no new
+     field on the action models. `SPEAK_TO` keeps its required `action.dialogue` as canonical
+     speech — a differing top-level `dialogue` on a `SPEAK_TO` decision is normalised to
+     `action.dialogue` (disclosed); `tone`, `private`, `introduces_as` stay `SPEAK_TO`-only (a
+     non-`SPEAK_TO` action carrying them stays a typed schema error).
+  2. **Commit**: when a non-`SPEAK_TO` decision carries `dialogue`, the gatekeeper appends **one
+     `speak` write in the same turn commit** — the existing D91/D93 pattern (`introduce`/
+     `relation_note` tuple) — reusing `T2_speak`: public Event `e_<turn>:speak:<idx>` with the
+     actor, the listener, the co-located witnesses and `OCCURRED_AT`; deterministic order; replay
+     and the deterministic digest are unchanged when no `dialogue` is present. **Listener** = the
+     action's own target agent when the action has one (`PAY_GOLD`'s `target_agent_id`; co-location
+     already enforced by the action); otherwise **no addressee** — the D93 `(do wszystkich)` form.
+     **Tone neutral, no `relation_note`** — the words are words, trust stays with the action's own
+     effect; **public only** (private speech stays `SPEAK_TO`/player `private=True`).
+  3. **Stimulus**: the appended speech Event wakes its listener + co-located witnesses on the next
+     tick like a `SPEAK_TO` — the stimulus enqueue (`tick_turns.py:97-185`) must see the turn's
+     appended speech write, not only a `SpeakTo` command.
+  4. **Validation**: the decision-level `dialogue` passes the same length/leak guards as
+     `SPEAK_TO.dialogue` (`_cypher_leak_pointer` must point at `/dialogue` for a leaking
+     decision-level dialogue); the *action*'s own validators are untouched.
+  5. **Prompt/contract**: one short clause — "you may add an optional `dialogue` to any action; it
+     is spoken alongside the action; `SPEAK_TO` keeps its own dialogue and tone" — plus the JSON
+     example/hint text; the `dialogue requires action SPEAK_TO` rejection message disappears.
+  6. **Baseline-fail tests**: `PAY_GOLD` + `dialogue` commits in **one attempt** as the payment
+     **and** a dialogue Event with the payment target as listener (no `E_SCHEMA_TYPE`, no `WAIT`
+     fallback); `MOVE_TO` + `dialogue` = move/arrive events + a broadcast speech event; `WAIT` +
+     `dialogue` = idle + speech; no `dialogue` → digest/replay byte-identical to baseline;
+     `SPEAK_TO` unchanged; witness/listener edges follow the `SPEAK_TO` rules; no `relation_note`
+     from the attached line; the stimulus fires for listener + witnesses next tick; a leaking
+     decision-level dialogue is refused with the `/dialogue` pointer.
+- **D95-D3 — residual degradation repairs and diagnosis.**
+  1. **Repair fallback (only for genuinely malformed shapes now)**: with D2 the
+     `dialogue + non-SPEAK_TO` class is valid; keep a deterministic repair rule for the remaining
+     schema shapes (e.g. `tone`/`private` on a non-`SPEAK_TO` action: drop the `SPEAK_TO`-only
+     field and commit the action if it validates without it; record the dropped field in
+     diagnostics) — rule table recorded in the evidence; baseline-fail tests.
+  2. **TD-287 — rejection excerpts in the demo trace**: add a `--capture-rejections` flag to
+     `examples/bridge/server.py` (off by default; bounded `rejection_excerpt_chars`) so a live
+     trace records the attempted payload excerpt for rejected attempts; test.
+  3. **Unknown-target repair**: diagnose the 16 `E_REF_UNKNOWN_NODE [/action/target_agent_id]` cases
+     (2026-12-28 live run). With D94 merged `player:alice` is addressable; the residual class is a
+     display name/claim used as a key, or a hallucinated key. Deterministic repair: if
+     `target_agent_id` matches **unambiguously** the display name/claim of an agent visible to the
+     actor (the D93 observer-scoped name map), resolve it to that agent's key before failing;
+     ambiguous/unknown → typed refusal unchanged (hint lists candidate keys). Baseline-fail tests
+     (unambiguous name → key; ambiguous → refusal; unknown → refusal).
+  4. **Measure, do not hide**: `E_TRUNCATED`, `E_REPEATED_DIALOGUE`, `E_STALE_SNAPSHOT`/`G3`
+     counts before/after; no invented hard threshold; any miss is disclosed with causes.
+- **D95-D4 — recorded pair (architect reconciliation 2026-12-28 after the V3 collision).** The
+  architect attempted the V3 base pre-run (branch-base `f954d78`, manifest at
+  `benchmarks/results/external/ab-armB-d95-base/base-manifest.json`), **but the implementer also
+  ran its own base arm on the shared `neo4j` DB at the same time — the two concurrent arms
+  collided (stale-snapshot/`G3` contention in both), so neither pre-run is usable.** Therefore
+  **the implementer re-runs the base arm serially** (`B_d95_base`, `f954d78`, `dirty=false`,
+  clean `neo4j` DB, 80 ticks, seed 42, `--s2 --system2-every 5 --batch-size 16 --pause 0
+  --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database
+  neo4j`) **and then the treatment arm** (`B_d95` at the implementation commit, `dirty=false`,
+  resolved model id) — the D93/D94 precedent, recorded as such. **Rule going forward:** the
+  architect pre-runs the base arm **before starting the conductor loop** (no concurrent
+  implementer on the DB) and the implementer uses the isolated `:7688` container for the post
+  arm; recorded in the D95 evidence and carried into D96+. Nobody runs a live demo or another
+  reset against the arm DB while an arm is running. Manifest `pair_required` (prompt/schema
+  move); mock re-stamp if the pinned digest moves.
+  **Acceptance goal: degraded turns ≤ 1 %** and the `E_SCHEMA_TYPE` `dialogue requires SPEAK_TO`
+  class **0** in the pair; per-code histograms before/after; counts table (degraded turns/rate,
+  per-code errors, `repair` applications, name→key resolutions, `dialogue`-on-action commits per
+  action type, `SPEAK_TO` unchanged, `PYTANIA`/answerhood, closures, tokens, D71/D77 metric set);
+  negatives stated as results.
+- **D95-D5 — docs/tests/gates.** Updated tests that pin the old rejection message / schema
+  disclosed; `API.md` if the decision contract description changes (the decision envelope is
+  documented there — update it); `make test-fast`, `make lint`, `make typecheck`,
+  `make test-prompts`, `make audit` 0 fail, integration/concurrency green; every new test
+  baseline-failing; scope proof.
+- **D95-D6 — out of scope.** D94 (merged); the observability/run-health riders — **TD-268**,
+  **TD-274**, **TD-269**, **TD-271** — queued as **D95-b** in BACKLOG (promote after cleanup-D95);
+  new social/world mechanics (Living world D96+); prompt rewrites beyond the clause above; thesis/
+  DOCX; new dependencies.
+
+**Tasks.**
+
+- **D95-T1** — `AgentDecision.dialogue` on any action + gatekeeper-appended `speak` write +
+  listener/broadcast rules + stimulus + validation/pointer (D95-D2) + tests.
+- **D95-T2** — prompt clause + contract/example text + updated rejection-path tests (D95-D2.5) +
+  the repair fallback rule table for residual schema shapes (D95-D3.1) + tests.
+- **D95-T3** — TD-287 bridge `--capture-rejections` flag + unknown-target display-name→key repair
+  (D95-D3.2/D3.3) + tests.
+- **D95-T4** — treatment arm (`B_d95`) on the isolated container at the implementation commit,
+  copy the architect's pre-run base summary/trace into the worktree, record manifest pair +
+  mock re-stamp (D95-D4) + counts table.
+- **D95-T5** — evidence in `AUDIT_ANSWERS.md`: A1–A8, baseline-fails for every new test, the rule
+  tables, the counts table with negatives, green gates, scope proof.
+
+**Acceptance (binding).**
+
+- **A1** — dialogue-on-action evidence: code diff (`file:line`), the clause/hint diff, the
+  appended-`speak` commit shape (`e_<turn>:speak:<idx>`), listener vs broadcast, no
+  `relation_note`, stimulus firing, and the baseline-fail tests (PAY_GOLD+MOVE_TO+WAIT).
+- **A2** — digest/replay evidence: no-dialogue digests byte-identical to baseline; replay
+  deterministic with a dialogue-carrying action; `SPEAK_TO` unchanged.
+- **A3** — residual repair evidence: the rule table + tests (dropped `SPEAK_TO`-only field
+  recorded in diagnostics); the `/dialogue` leak pointer.
+- **A4** — diagnostics evidence: TD-287 bridge flag + test; unknown-target name→key resolution
+  tests (unambiguous/ambiguous/unknown); the attempt-diagnosis note.
+- **A5** — pair evidence: base pre-run (commit `f954d78`, manifest, summary/trace path) + post arm
+  (`B_d95`, implementation commit, `dirty=false`, resolved model id, isolated container), manifest
+  `pair_required`, mock re-stamp record, the **counts table with per-code histograms** and the
+  degraded-turn rate vs the 1 % goal (a miss stated with causes), negatives as results.
+- **A6** — docs/API evidence + updated pinned tests disclosed.
+- **A7** — green gates (`make test-fast`, `make lint`, `make typecheck`, `make test-prompts`,
+  `make audit` 0 fail, integration/concurrency) with exact commands and outputs; baseline-fails
+  for every new test.
+- **A8** — scope proof: allowed paths only (`ImplementerWrite: benchmarks/results` respected;
+  `examples/bridge/server.py` rider disclosed; `check-role-scope.sh` OK).
+
+**Evidence format.** claim + `file:line` + test name + exact command + its output; every count
+above; baseline-fails evidence for each new test (state the pre-gate result, not just "passes
+now"); the pair artifact directory; `make audit` output (`0 fail`).
+
+**Out of scope.** see D95-D6.
+
+**Definition of done.** A1–A8 hold; a `dialogue` on any action commits the action **and** its
+speech in one commit (listener/target or broadcast, neutral, trust-free, public, stimulus wakes
+the room); the `dialogue requires SPEAK_TO` rejection class is gone; residual schema shapes are
+repaired deterministically and recorded; the demo bridge records rejection excerpts; a display
+name used as a target resolves when unambiguous; the recorded pair (architect base pre-run +
+implementer treatment arm) reports the degraded-turn rate against the ≤ 1 % goal with per-code
+histograms; mock re-stamp recorded; all gates green; the auditor's PASS closes D95.
+
+**Files to read.** `domain/decision.py:352-400`, `domain/actions.py` (`SpeakTo`), `domain/prompts_pl.py`
+(`SYSTEM_PROMPT`, structured hint, JSON examples), `orchestrator/turn_envelope.py`, `turn_repair.py`,
+`turn.py` (`_repeated_dialogue`, schema repair), `orchestrator/gatekeeper.py:230-300` (`_speak_actions`
+/ the tuple pattern), `orchestrator/validators.py` (`_decision_text`, `_cypher_leak_pointer`,
+`_reference_fields`), `orchestrator/tick_turns.py:97-185` (stimulus enqueue),
+`graph/cypher/write/T2_speak.cypher`, `graph/writer.py` (speak params),
+`context_builder.py` (`_observer_name_map`, `_row_targets`, `_question_lines`),
+`examples/bridge/server.py:130-170` (DemoBridge `capture_rejections`), `api/engine.py` (player path),
+`benchmarks/harness/ab_external.py` (arm flags), `tools/prompt_manifest.py`,
+`tests/unit/test_d91_engine.py` (fake-driver patterns), `tests/unit/test_d93_speech_truth.py`,
+`tests/unit/test_d94_player_speaker.py`,
+`docs/engineering/BACKLOG.md` § "Speech truth and participant identity" (D95 brief).
+
+---
+
+## D95 acceptance and merge record (architect, Round D95-R2 after Round D95-R1 PARTIAL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D95-R2 (`Gate: D95`), audited commit
+`95c5824fa934db7e6f8d20b1a0db80bf0a5981b9`, branch tip
+`f7afb5dcc68d58d843becd379da8e6d5b6859af9` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`.
+
+**Round D95-R1 PARTIAL and remediation (three items, all closed in R2).**
+1. **`MOVE_TO` + `dialogue` ordering** — the appended `speak` write ran after `T18_move` closed
+   the actor's origin stay, leaving the speech Event without `OCCURRED_AT`/witnesses/stimulus
+   targets. Fixed in `gatekeeper.py:180-199` (`_base_actions` inserts the appended `speak` at
+   index 0 for `MoveTo`), so `T2_speak` sees the pre-move origin stay; updated unit/integration
+   shapes + a next-tick stimulus test (witnesses `barris`/`marta` woken with the `event` reason).
+2. **A5 counts table completed** — `PYTANIA`/answerhood, speech + S2 `id_leakage`,
+   `name_match_ratio`, degeneracy, active-budget, S2-kind, p50/p95, closures, tokens/wall,
+   threads, negatives as results, and the corpus-scope disclosure (`SPEAK_TO` corpus 373/358
+   excludes the 136 appended dialogue-on-action writes).
+3. **Replay-path `--rejection-excerpt-chars 0` preserved** (`examples/bridge/server.py:1966,2126-2142`;
+   test pins explicit 0 and default 2048).
+**Provenance disclosure (R2):** the recorded pair stays the D95-D4 pair measured at `156c039`
+(base `f954d78`); the R2 remediation (`60f97af`) landed after the pair and was **not** re-run
+against the provider (deterministic tests cover it; the mock matrix re-stamp at `60f97af` has 0
+non-stamp/non-wall cell diffs).
+
+**What shipped (D95-D2..D5):** `AgentDecision.dialogue` (top-level optional) legal on **any**
+action (`domain/decision.py:387-398`); the gatekeeper appends one `speak` write in the same turn
+commit (`T2_speak`), **before** the action for `MOVE_TO`; listener = the action's target agent
+(`PAY_GOLD`) else **no addressee** (`(do wszystkich)` broadcast); tone neutral, **no
+`relation_note`** (trust stays with the action), public only; next-tick stimulus wakes listener +
+witnesses; a differing top-level dialogue on `SPEAK_TO` normalised to `action.dialogue`;
+decision-level dialogue passes the leak guards (`/dialogue` pointer); deterministic repair
+fallback for residual schema shapes (R3/R4/R5 rule table in `API.md:686-695`, applied
+`turn.py:799-811`); **TD-287** bridge `--capture-rejections`/`--rejection-excerpt-chars` (default
+2048, explicit 0 honoured on live + replay); **display-name → key target repair** (unambiguous
+observer-scoped claim/name resolves; ambiguous/unknown refused); prompt clause + hint updated
+(`prompts_pl.py:37-39,61,89-90`); `API.md` decision-contract section updated.
+
+**Recorded pair (single seed 42, single provider `deepseek-flash`; base `f954d78` = clean serial
+base after the V3 collision, post `156c039`, both `dirty=false`, 80/80, `capture_rejections=true`,
+`budget_ok=true`):**
+- **degraded turns 18/549 = 3.28 % → 1/528 = 0.19 % (goal ≤ 1 % met)**; degraded by code base:
+  `E_SCHEMA_TYPE` 15, `E_TARGET_LEFT` 2, `E_REPEATED_DIALOGUE` 1 → post: `E_REPEATED_DIALOGUE` 1.
+- `E_SCHEMA_TYPE` `dialogue requires action SPEAK_TO` **96 attempts / 15 degraded → 0 / 0**;
+  `E_SCHEMA_TYPE` (all) 96 → 0; `E_STALE_SNAPSHOT` 1 → 0; `E_TARGET_LEFT` 21 attempts (2 degraded)
+  → 20 attempts (0 degraded); `E_REF_UNKNOWN_NODE` 0 → 1 attempt (recovered, 0 degraded);
+  `conflict_retry` 8 → 7.
+- dialogue-on-action commits (appended speech writes) **0 → 136**: `BEGIN_TASK` 47,
+  `COMPLETE_TASK` 42, `MOVE_TO` 42, `WAIT` 3, `IMPROVISE` 2, `PAY_GOLD` 0; non-degraded `SPEAK_TO`
+  turns 373 → 358 (unchanged semantics).
+- `repair_applications` `{}` and `target_name_repairs` 0 — **recorded negatives** (no R3/R4/R5
+  repair and no display-name target fired in this sample; unit tests prove both).
+- Negatives disclosed: `PYTANIA` answered@5 92/136 (67.65 %) → 68/107 (63.55 %), answered@15
+  99/136 (72.79 %) → 75/107 (70.09 %); lexical@5 63.24 % → 60.75 %, lexical@15 67.65 % → 66.36 %;
+  `name_match_ratio` 0.7105 → **0.5447** (worse); speech `id_leakage` 0/358 (still zero); S2
+  summary `id_leakage` 2/14 → **0/14** (improved); `six_gram_reuse` 0.0331 → 0.0252; opener
+  diversity 0.2466 → 0.2933; S2 calls/committed 14/14 → 14/14; active max 8.
+- Manifest `pair_required` (prompt/schema move); mock re-stamp at `60f97af` (behaviour-identical);
+  benchmark-neutral cleanup since.
+
+**Checks (auditor round).** `make audit` 0 fail, 0 warn, 12 info; lint/format/strict mypy/
+`make test-prompts`/`make test-fast`/integration/concurrency green; baseline-fails reproduced;
+scope 42 files inside D95-D1 (`src/` 12, tests, `examples/bridge/server.py` rider, `API.md`,
+`AUDIT_ANSWERS.md`).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my6utirt-4198` (`--gate D95`),
+`--by human`, note: owner standing delegation 2026-12-27 (remaining queue + Living world
+roadmap); `merge-gate.sh --require-human-approval feature/d95-degradation` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`45a9a67b0f20e237575a2aec8b9ba1b937b542da` (`--no-ff` of `feature/d95-degradation` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d95-degradation^{tree}
+# ce37cff1af28fda274a6f5c855c2ee6cab13011b == ce37cff1af28fda274a6f5c855c2ee6cab13011b (identical)
+$ git diff --name-only 95c5824..45a9a67
+docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `f288f2e..45a9a67`.
+
+**Post-merge.** `.worktrees/d95-degradation` removed; branch `feature/d95-degradation` deleted;
+`.worktrees/chore-d95` (branch `chore/d95`) created; **cleanup-D95 opened** (D95 touches `src/` →
+full cleaner → auditor cleanup per D84-D1). Next after cleanup-D95: **D95-b** (observability
+riders) or the Living world roadmap **D96** — promote with a fresh survey.
+
+---
+
