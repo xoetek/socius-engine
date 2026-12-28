@@ -1,119 +1,115 @@
 # AUDIT_REPORT
 
-Gate: D94
-Commit: 91bd7d8d9aa767defbbbb851a7d6d034ecc89ee6
+Gate: cleanup-D94
+Commit: f6501d10f2a4d2abed1ed47c30ee40ef13007544
 Verdict: PASS
 Ready for merge: yes
 Waiver: none
+Benchmark: neutral — no re-stamp (docs/register/archive only)
 
-> Round D94-R1 — independent audit of **D94** (player as a distinct, contactable speaker — owner
-> option B). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D94`,
-> `Worktree: .worktrees/d94-player-speaker`, `Branch: feature/d94-player-speaker`,
-> `Lifecycle: implementing`, `ImplementerWrite: benchmarks/results`, no `Waiver:` header),
-> resolved with `automation/workflow/gate-root.sh --status` → `Gate: D94`,
-> `Lifecycle: implementing`, `Branch: feature/d94-player-speaker`,
-> `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d94-player-speaker`, `HEAD: 91bd7d8`,
-> `Contains main: yes`, `Clean: yes`. All evidence was read and all commands were run in this
-> worktree; `main`'s older `AUDIT_REPORT.md` was not reused. Evidence file is
-> `docs/engineering/AUDIT_ANSWERS.md` (`Gate: D94`, `Round: D94-R1`,
-> `Status: READY_FOR_AUDIT`). Read-only audit: only this report was written and committed on
-> `feature/d94-player-speaker`; no source, test, benchmark, world, automation, tool, `TASKS.md`,
-> `BACKLOG.md`, `TECH_DEBT.md`, `AUDIT_ANSWERS.md`, `README.md`, DOCX or thesis file was edited;
-> nothing was merged or pushed.
+> Round D94-R2 (cleanup) — independent re-audit of **cleanup-D94** after the Round D94-R1
+> cleanup audit returned PARTIAL (post-merge cleanup of D94, merge `23f82b9`, feature Round
+> D94-R1 PASS). Contract read from `main` (`docs/engineering/TASKS.md`: `Gate: D94`,
+> `Worktree: .worktrees/chore-d94`, `Branch: chore/d94`, `Lifecycle: cleanup`,
+> `ImplementerWrite: —`, `Merge commit: 23f82b9`, no `Waiver:` header), resolved with
+> `automation/workflow/gate-root.sh --status` → `Gate: D94`, `Lifecycle: cleanup`, `Branch:
+> chore/d94`, worktree `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d94`, `HEAD:
+> f6501d1`, `Contains main: yes`, `Clean: yes`; `gate-root.sh --require-clean --require-main`
+> rc=0. All evidence was read and all commands were run in this worktree; `main`'s older
+> `AUDIT_REPORT.md` was not reused. Cleanup evidence is `docs/engineering/CLEANUP_ANSWERS.md`
+> (`Gate: cleanup-D94`, `Verdict: READY`, `Benchmark: neutral — no re-stamp`, `Waiver: none`);
+> `AUDIT_ANSWERS.md` is the merged D94 feature evidence and was not used as cleanup evidence.
+> Read-only audit: only this report was written and committed on `chore/d94`; no source, test,
+> benchmark, world, automation, tool, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`,
+> `CLEANUP_ANSWERS.md`, `README.md`, DOCX or thesis file was edited; nothing was merged or
+> pushed.
 
 ---
 
 ## Verdict
 **PASS**
 
-D94 implements the owner's option B (the player stays a distinct speaker, never the bound agent's
-voice) and makes the human a named, addressable participant who can be replied to and can have
-questions closed both ways. Independent verification of A1–A8 succeeded:
+The cleanup-D94 diff is docs/register/archive-only with no behavioural, API, schema, dependency,
+generated-artefact, thesis or DOCX change. The three Round D94-R1 cleaner-owned evidence defects
+are all corrected and verified against the current tree:
 
-- **A1** observer-scoped Player refs render as `player:<id> (<claim|nieznajomy>)` (never an `AGENT`
-  line, never the true `name` prop); `introduces_as` is validated 1..40 on the player speech path
-  and writes `CALLS (:Agent → :Player)` claims via T27 for listener + witnesses only;
-  `evidence_event_id` equals the speech Event; C15/INV-16 accept `:Player` as a `CALLS` target.
-- **A2** `SPEAK_TO.player:alice` commits when co-located with the bound agent (T26/T2 MATCH), refuses
-  with `E_TARGET_LEFT` when the bound agent leaves, creates no phantom `:Agent`, writes the listener
-  edge, and refuses a non-existent `player:*` target typed (`E_REF_UNKNOWN_NODE`).
-- **A3** a player's question surfaces in the listener's `PYTANIA` and closes after the agent's
-  `SPEAK_TO player:alice`; witnesses to other players' questions see none; the unchanged harness
-  answerhood metrics count `:Player` targets like Agent targets (pinned by a unit test).
-- **A4** player speech (public and private) leaves every `KNOWS` edge/version unchanged; same-tick
-  player + bound-agent speech produces two attributed Events in deterministic command order; the
-  society speaker chart and town2d label show `you (alice)`, never the raw `player:*` key.
-- **A5** player commands are excluded from `adapter.apply_actions` dispatch while remaining in
-  `TickReport.commands`; a player-dialogue tick is `COMMIT` with `dispatch_failures == 0` and
-  `degraded == False`; adapter dispatch is per-command fault-isolated.
-- **A6** `API.md`, the pinned prompt clause/hint and the two updated existing tests are as
-  disclosed; no harness/tool line was changed.
-- **A7** the manifest is `pair_required` (reproduced from the current tree and matching
-  `ab-d94-manifests/new.json`), the 80-tick pair is recorded with `dirty=false`, resolved model id,
-  expected flags and the reported metrics/counts, and the mock re-stamp changed only `commit` and
-  `wall_s` across all 30 bench + 40 ablation rows.
-- **A8** `make test-fast`, unit/contract/e2e, integration, concurrency, `make lint`,
-  `make typecheck`, `make test-prompts`, `make coverage-ratchet` and `make audit` are green;
-  baseline-fails reproduce for every new test file/behaviour; scope is inside the gate boundary and
-  `check-role-scope.sh implementer main` is OK.
+1. **Dead-ref count** — `docs/engineering/TECH_DEBT.md:234` and
+   `docs/engineering/CLEANUP_ANSWERS.md:71,120` now quote
+   `1709 path-like tokens checked in 33 docs; 26 allowlisted/historical`, which is the exact
+   `make audit` output on this HEAD (`audit: 0 fail, 0 warn, 12 info`).
+2. **Archive citation** — `docs/engineering/TECH_DEBT.md:245` and
+   `docs/engineering/CLEANUP_ANSWERS.md:73,87` cite
+   `docs/engineering/archive/TECH_DEBT-HISTORY.md:2340-2352`; the archived cleanup-D93
+   narrative is exactly lines 2340-2352 (heading at :2338), and the 13 lines removed from the
+   live register are byte-identical to that range.
+3. **Pre-D94-stale refs disclosure** — `docs/engineering/TECH_DEBT.md:244` and
+   `docs/engineering/CLEANUP_ANSWERS.md:65` no longer claim TD-076/TD-127 were "left
+   untouched"; they truthfully state the refs were mechanically shifted with the D94 delta
+   (`turn.py:1298-1304`/`:1303-1309`, `tick_engine.py:1178-1203`) and remain pre-existing
+   stale debt beyond EOF (`turn.py` 1046 lines, `tick_engine.py` 761 lines), with TD-274
+   `context_builder.py:142-152` genuinely unchanged.
+
+Register integrity, TD closures (TD-265/TD-270/TD-273 backed by merged D94 code + tests),
+new candidates TD-288..TD-295, TD-287 relocation, counts (201 live rows: 196 `candidate`,
+3 `closed-by-note`, 2 `done`; 88 archive rows: 80 `done`, 8 `rejected`), lint, format, strict
+mypy, unit/contract/e2e and `make audit` all pass. No blockers remain.
 
 ## Tree audited
 
 | Field | Value |
 |---|---|
-| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/d94-player-speaker` (matches `TASKS.md`) |
-| Branch | `feature/d94-player-speaker` |
-| HEAD (audited) | `91bd7d8d9aa767defbbbb851a7d6d034ecc89ee6` (`Merge branch 'main' into feature/d94-player-speaker`) |
-| Base / main | baseline `e0e5c12`, current `main` `8b9bafa` (`git merge-base --is-ancestor main HEAD` rc=0) |
-| Worktree status | clean (`git status --porcelain` empty; `Clean: yes`) |
-| Branch diff vs `main` (`main...HEAD`) | 45 files: 23 `src/socius_engine/**`, 6 `tests/**`, 3 `examples/**` labels, `API.md` + `AUDIT_ANSWERS.md`, 11 `benchmarks/results/**` artefacts |
-| Forbidden / sensitive-path diff | `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `.pi/**`, `tools/**`, `benchmarks/harness/**`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `TECH_DEBT.md`, lockfiles, thesis/DOCX → empty |
+| Worktree | `/Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d94` (matches `TASKS.md`) |
+| Branch | `chore/d94` |
+| HEAD (audited) | `f6501d10f2a4d2abed1ed47c30ee40ef13007544` (`cleanup(D94): refresh CLEANUP_ANSWERS handoff SHA after R1 remediation`) |
+| Cleaner commits | `d503ad1` (register/archive), `8f0e3ad` (CLEANUP_ANSWERS), `ffe4d1f` (R1 remediation), `f6501d1` (answers SHA refresh) |
+| Main at audit | `37d8a90` (`Contains main: yes`; `git merge-base --is-ancestor main HEAD` rc=0) |
+| Worktree status | clean (`git status --porcelain` empty; `gate-root.sh --require-clean --require-main` rc=0) |
+| Branch diff vs `main` (`main...HEAD`) | `docs/engineering/AUDIT_REPORT.md` (prior-round auditor report), `docs/engineering/CLEANUP_ANSWERS.md`, `docs/engineering/TECH_DEBT.md`, `docs/engineering/archive/TECH_DEBT-HISTORY.md` only |
+| Forbidden / sensitive-path diff | `src/**`, `tests/**`, `benchmarks/**`, `world/**`, `scenarios/**`, `migrations/**`, `examples/**`, `automation/**`, `.pi/**`, `tools/**`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `AUDIT_ANSWERS.md`, lockfiles, thesis/DOCX → empty |
 | Waiver | none (`TASKS.md` has no `Waiver:` header for D94) |
-| ImplementerWrite | `benchmarks/results` declared and respected |
+| Benchmark | neutral — cleanup-D94 (no re-stamp) |
 
 ## Evidence
 
 | Task | Verdict | Evidence |
 |---|---|---|
-| Gate preconditions / worktree | **PASS** | `automation/workflow/gate-root.sh --status` → `Gate: D94`, `Lifecycle: implementing`, `Branch: feature/d94-player-speaker`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/d94-player-speaker`, `HEAD: 91bd7d8`, `Contains main: yes`, `Clean: yes`. `git status --porcelain` empty; `git merge-base --is-ancestor main HEAD` rc=0; `git diff --check` rc=0. |
-| D94-T1 / A1 — named participant (D94-D2) | **PASS** | Code: `src/socius_engine/orchestrator/context_builder.py:670-688` (`_agent_ref` Player form with key intact and claim/placeholder), `:913-920` (`_node_line` `GRACZ …`, never `AGENT`), `:552-601` (`_observer_name_map` joins Player keys but reads only the observer's `CALLS` claim/placeholder), `:604-668` (`_redactor` redacts Player true names); `src/socius_engine/api/engine.py:474-503,585` (`submit_player_message(..., introduces_as=...)`, extra id part only when set); `src/socius_engine/orchestrator/turn_player.py:279-340` (carries `introduces_as` into `SPEAK_TO`); `src/socius_engine/orchestrator/tick_player.py:123-185` (adds `player_introduce` in the same turn commit); `src/socius_engine/graph/cypher/write/T27_player_introduce.cypher:1-15` (observer `:Agent` from listener/witness participation, `(o)-[:CALLS]->(pl)`, supersede in place); `src/socius_engine/graph/writer.py:41,598-624,955-956`; `src/socius_engine/graph/cypher/checks/C15_calls_integrity.cypher:1-17` (`NOT (t:Agent OR t:Player)`), `src/socius_engine/domain/invariants.py:126-135` (INV-16 text); `src/socius_engine/domain/prompts_pl.py:48-51,62-63,82-87`. Tests: `tests/unit/test_d94_player_speaker.py::test_player_ref_renders_claim_or_placeholder_without_agent_line_or_true_name_leak`; `::test_validate_player_dialogue_accepts_and_validates_introduces_as`; `::test_prompts_carry_human_participant_and_trust_neutral_clause`; `tests/unit/test_d94_graph_contracts.py::test_c15_and_inv16_accept_player_as_calls_target_only`; `tests/integration/test_d94_player_speaker_graph.py::test_player_introduction_writes_claims_to_player_for_listener_and_witnesses_only` (claims only for listener `barris` + co-located witness `kael`, never `marta`; `evidence_event_id == event_key`; re-intro bumps version; C15 green; observer-scoped prompt rendering). |
-| D94-T2 / A2 — addressable listener (D94-D3) | **PASS** | Code: `src/socius_engine/orchestrator/validators.py:873-889` (`SPEAK_TO → ("Agent","Player")`, `PAY_GOLD` stays Agent-only), `:235-244` (`_location_of` follows `bound_agent_key` for a Player), `:637-676` (label membership + typed refusal), `:695-710` (`E_TARGET_LEFT`); `src/socius_engine/graph/cypher/write/T2_speak.cypher:1-45` (MATCH existing Agent/Player, no `MERGE` phantom Agent); `src/socius_engine/graph/cypher/read/T26_speak_target_present.cypher:1-22` (Agent target own stay, Player target bound-agent stay at same location); `src/socius_engine/graph/cypher/write/T23_player_speak.cypher:1-15` (`bound_agent_key` stamped/refreshed). Tests: `tests/unit/test_d94_player_speaker.py::test_semantic_speak_to_player_uses_bound_agent_location_and_typed_refusals` (co-located accepted, elsewhere `E_TARGET_LEFT` on `/action/target_agent_id`, `player:ghost` `E_REF_UNKNOWN_NODE`); `tests/unit/test_d94_graph_contracts.py::test_t2_speak_matches_existing_agent_or_player_listener_without_phantom_agent`; `tests/integration/test_d94_player_speaker_graph.py::test_agent_speak_to_player_commits_colocated_and_refuses_when_bound_agent_leaves` (listener edge on Player, zero Agent `player:alice`, refusal `E_TARGET_LEFT` after bound agent moves with no event written). |
-| D94-T3 / A3 — reply/question closure + harness metrics (D94-D4) | **PASS** | Code: `src/socius_engine/graph/cypher/read/recent_events.cypher:1-14` (listener/target may be Agent or Player); `src/socius_engine/orchestrator/context_builder.py:1127-1200` (`_question_lines` asker/addressee closure works with `player:*`); harness untouched (`benchmarks/harness/metrics.py:746-774,1133-1218`). Tests: `tests/unit/test_d94_player_speaker.py::test_pytania_player_question_surfaces_closes_on_reply_and_witness_sees_none` (player asker in `PYTANIA`, reply to `player:alice` closes it, witness to a player→barris question sees none); `::test_same_tick_player_and_agent_speeches_attribute_distinctly_and_close_selectively` (reply to `player:alice` closes only the player's question); `::test_answerhood_metrics_count_player_target_questions_and_replies` (`answered_any=1`, `answered_lexical=1` for reply to `player:alice`; 0/0 for reply to `a:kael`); `tests/integration/test_d94_player_speaker_graph.py::test_engine_player_question_reply_same_tick_attribution_and_dispatch_health` (real graph: `barris` tick-1 prompt carries `PYTANIE od player:alice (Alicja) …`, tick-2 prompt no longer carries it; consistency check green). |
-| D94-T4 / A4 — trust-neutral, same-tick, labels (D94-D5/D6, TD-273) | **PASS** | Code: `src/socius_engine/orchestrator/gatekeeper.py:248-257` (Player listener → only `speak`, no `relation_note`); `src/socius_engine/orchestrator/tick_player.py:168-176` player speech writes only `player_speak` + optional `player_introduce`; `src/socius_engine/orchestrator/tick_engine.py:439-443,649-663` player commands precede/coexist with the bound agent's S1 turn and are never suppressed; labels `examples/bridge/server.py:991-997,1372`, `examples/society/index.html:479-489,1668`, `examples/town2d/index.html:672-673`. Tests: `tests/unit/test_d94_player_speaker.py::test_gatekeeper_player_speak_is_trust_neutral_and_keeps_agent_behaviour` (`["speak"]` for Player vs `["speak","relation_note"]` for Agent); `tests/integration/test_d94_player_speaker_graph.py::test_player_speech_is_trust_neutral_public_and_private` (`after == before` for every Agent `KNOWS` edge/version, zero `KNOWS` to `:Player`, both ticks `COMMIT`/not degraded); `::test_engine_player_question_reply_same_tick_attribution_and_dispatch_health` (tick 0 dialogue actors `["kael","player:alice"]`, player command first, both addressed to `barris`; listener prompt shows `player:alice (Alicja)` and `a:kael (nieznajomy)` with no `a:player:`); `tests/unit/test_d92_demo_truth.py::test_d94_player_speaker_labels_you_alice_in_society_and_town2d` (`by_speaker == {"agent_0000":1,"you (alice)":1}`, chart texts contain `you (alice)` not `player:alice`, town2d `actionTargetDisplay("player:alice") == "you (alice)"`). |
-| D94-T5 / A5 — dispatch (D94-D7, TD-265) | **PASS** | Code: `src/socius_engine/orchestrator/tick_engine.py:199-232` (`_dispatch_actions` deadline/failure handling and typed `AdapterCommandFailures` unpacking), `:649-663` (`dispatch_commands = [c for c in commands if not is_player_key(c.agent_id)]`; player command remains in `report.commands`); `src/socius_engine/simulation/adapter.py:139-155` (`AdapterCommandFailures`), `:241-279` (one fresh command at a time, partial → `AdapterCommandFailures`, all-failed → original exception, ledger records only successes); export `src/socius_engine/simulation/__init__.py:10,40`. Tests: `tests/unit/test_d94_adapter_isolation.py` (bad command isolated, good commands applied, mismatched-id count failure, failed command not ledger-recorded, all-success order, replayed + fresh across ticks); `tests/unit/test_d94_player_speaker.py::test_tick_engine_isolates_one_bad_adapter_command_and_keeps_good_ones`; `tests/integration/test_d94_player_speaker_graph.py::test_engine_player_question_reply_same_tick_attribution_and_dispatch_health` (`status == "COMMIT"`, `dispatch_failures == 0`, `adapter_failures == ()`, `degraded is False`, player command present in `report0.commands`). Replay/digest: existing `tests/unit/test_d59_participant.py::test_tick_digest_excludes_player_receipts_and_keeps_default_digest` and `tests/unit/test_d62_tick_truth.py::test_replay_tick_digest_equals_live_tick_digest` green in the unit run; `introduces_as=None` adds no id input (`api/engine.py:502-524`). |
-| D94-T6 / A6 — docs, prompt clause, updated tests | **PASS** | `docs/engineering/API.md` diff adds `### D94 extensions: the player as a named, addressable speaker (D94-D2..D94-D8)` and `### D94 compatibility` (named speaker/`introduces_as`/`T27`/C15, addressable Player + bound-agent co-location + `T2` MATCH/`T26` + parked private-to-Player, `PYTANIA`/metrics, trust-neutral D94-D5 closing TD-270, same-tick + `you (alice)` labels, dispatch contract D94-D7 closing TD-265, prompt/manifest `pair_required`; D59-D1 unchanged, D59-D2 extended; old "no prompt change" paragraph replaced and disclosed). Prompt diff: `src/socius_engine/domain/prompts_pl.py:48-51,62-63,82-87`; pinned hashes updated in `tests/unit/test_d63_contract_split.py:111-119` (`system_prompt` `123699f8…`→`c5e3385e…`, `structured_hint_json_object` `b0f7b9d4…`→`a2bcaf41…`; other three unchanged). Updated existing test disclosed: `tests/unit/test_d92_demo_truth.py:349-386` adds `actionTargetDisplay` to the town2d injection helper list plus the new D94 label test. Harness/tool files untouched (`benchmarks/harness/ab_external.py`, `benchmarks/harness/metrics.py`, `tools/prompt_manifest.py` absent from diff). |
-| D94-T6 / A7 — manifest, pair, re-stamp, counts/negatives | **PASS** | Manifest: independently regenerated with `PYTHONPATH=src .venv/bin/python tools/prompt_manifest.py manifest --s2 --ticks 1 --out /tmp/d94-manifest-new.json` → byte-equal to `benchmarks/results/external/ab-d94-manifests/new.json`; re-ran `eligibility` → byte-equal to `eligibility.json`, `verdict: pair_required`, `reasons: ["manifest_hash_changed","no_prior_activation"]`, base `9372de0c…` vs new `be586b00…`, `digest_changed: false`, `dispatch_changed: false`. Pair: `benchmarks/results/external/d94-pair/{base,post}/{summary.json,trace.jsonl}` committed (80 trace lines each); `base` commit `e0e5c126ef1b…` `dirty=false`, `post` commit `39d5b3e12895…` `dirty=false`; both `ticks_completed=80`, `incomplete=false`, `reset_verified=true`, model resolved `DeepSeek-V4.1-Flash`/`deepseek`, declared budget 12,000,000, `budget_ok=true`; flags include `--ticks 80 --seed 42 --scenario scenarios/scale-20.json --s2 --system2-every 5 --batch-size 16 --pause 0 --budget-tokens 12000000 --cognitive-budget 8 --workers 1`. Observed table values match: base/post tokens `3,871,627`/`4,340,062`; wall `902.83`/`1042.12`; degraded `10/522 (1.92 %, E_SCHEMA_TYPE 10)` / `20/554 (3.61 %, E_SCHEMA_TYPE 19 + E_TRUNCATED 1)`; `conflict_retry` 1/2; question counts 100/91; `answered_any@5` 0.7400/0.7582, `answered_lexical@5` 0.6900/0.6923, `@15` 0.8400→0.7912 / 0.7800→0.7143; `reply_was_question` 8/10 vs 12/12; utterances/speakers 348/20 vs 365/20; speech `id_leakage` 0/348 and 0/365; S2 `id_leakage` 0/14 vs 1/14 (5 matches, `agent_0004/0008/0012/0016`, `item_0000`); `distinct_opener_ratio` 0.2500→0.2247, `six_gram_reuse` 0.0210→0.0435; `verified_task_closures` `52/56` vs `57/58` (`metrics.outcome.verified_task_closures`/`_n`); trace aggregates: player commands 0/0, `SPEAK_TO.introduces_as` 116/128, dispatch_failure sum 484/527, tick-degraded rows 64/69 (both arms' adapter failures are `TimeoutError`, not TD-265 `ValueError`). Prompt sidecar (`post/prompts.jsonl`, gitignored evidence sidecar present in worktree like the D93 pair): 672 S1 + 14 S2 prompts; 672/672 S1 prompts carry the D94 clause; `PYTANIA` context section in 258/686 (all S1); `a:player:` 0; raw `player:` outside the clause 0. Mock re-stamp: `benchmarks/results/{summary,ablations/summary}.{csv,json}` commit stamp `e76348461f19…`→`3067aaf15441…`, dirty false; independent field diff: 30 bench + 40 ablation rows changed only `commit` and `wall_s`. Honest negatives disclose the post-arm degraded/answerhood/S2-id-leakage regressions and the 0-player-input pair as a negative result; no improvement claimed. |
-| A8 — green gates | **PASS** | From the worktree (clean env `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY`): `make audit` → **`audit: 0 fail, 0 warn, 12 info`**, bench rows `stamped 3067aaf1544166df7c3790f5d7d8070d617a4a6c; only docs/artefacts changed since benchmarks/results/summary.csv` (and ablations), dead-ref `1680 path-like tokens checked in 33 docs; 26 allowlisted/historical`; `make lint` → `All checks passed!`, `343 files already formatted`; `make typecheck` → `Success: no issues found in 116 source files` + `Success: no issues found in 2 source files`; `make test-prompts` → `PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)`; `make test-fast` rc=0; clean-env `.venv/bin/python -m pytest tests/unit tests/contract tests/e2e -o addopts="" -q -p no:cacheprovider` → **`2173 passed, 1 skipped in 18.84s`** (named loopback skip); targeted D94 set `tests/unit/test_d94_player_speaker.py tests/unit/test_d94_adapter_isolation.py tests/unit/test_d94_graph_contracts.py tests/unit/test_d92_demo_truth.py::test_d94_player_speaker_labels_you_alice_in_society_and_town2d tests/integration/test_d94_player_speaker_graph.py` → **`44 passed in 2.38s`**; `tests/integration` → **`224 passed in 34.63s`**; `tests/concurrency` → **`6 passed in 3.71s`**; `make coverage-ratchet` → `Total coverage: 94.36%`, `PASS: all 5 modules at or above recorded baseline`. |
-| A8 — baseline-fails (independently reproduced) | **PASS** | Extracted `main` into `/tmp/d94-base-audit`, copied the new D94 test files over base `src/` (repo untouched) and ran them: `test_d94_player_speaker.py` → **8 failed, 1 passed** (only `test_answerhood_metrics_count_player_target_question…` passes, the unchanged-metrics pin; all behaviour tests fail); `test_d94_adapter_isolation.py` → collection `ImportError: cannot import name 'AdapterCommandFailures' from 'socius_engine.simulation'`; `test_d94_graph_contracts.py` → collection `ImportError: cannot import name 'is_player_key' from 'socius_engine.domain.ontology'`; `test_d92_demo_truth.py::test_d94_player_speaker_labels_you_alice_in_society_and_town2d` → **1 failed** (raw `player:alice` in society chart, expected `you (alice)`); `tests/integration/test_d94_player_speaker_graph.py` → **4 failed** (`ValidationError`/`Conflict E_TARGET_LEFT`/`TypeError: submit_player_message() got an unexpected keyword argument 'introduces_as'` ×2). Matches `AUDIT_ANSWERS.md` claims. |
-| A8 — scope proof / role scope | **PASS** | `git diff --name-only main...HEAD` lists only allowed paths: 23 `src/socius_engine/**`, 6 `tests/**` (4 new D94 files + 2 disclosed updates), `docs/engineering/API.md`, `docs/engineering/AUDIT_ANSWERS.md`, 3 small `examples/` label files (`bridge/server.py`, `society/index.html`, `town2d/index.html`), and `benchmarks/results/**` (4 re-stamped summary files, 3 manifest files, 4 pair files — declared `ImplementerWrite: benchmarks/results`, force-added like the merged D93 pair). `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer, base=main)`; no forbidden path in the diff; `git diff --check` rc=0. |
+| Gate preconditions / worktree | **PASS** | `automation/workflow/gate-root.sh --status` → `Gate: D94`, `Lifecycle: cleanup`, `Branch: chore/d94`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d94`, `HEAD: f6501d1`, `Contains main: yes`, `Clean: yes`; `gate-root.sh --require-clean --require-main` rc=0. `git rev-parse HEAD` → `f6501d10f2a4d2abed1ed47c30ee40ef13007544`; `git status --porcelain` empty; `git diff --check` clean. |
+| Diff scope / TD mapping | **PASS** | `git diff --name-status main...HEAD` → `M docs/engineering/AUDIT_REPORT.md` (previous auditor report, superseded by this one), `M docs/engineering/CLEANUP_ANSWERS.md`, `M docs/engineering/TECH_DEBT.md`, `M docs/engineering/archive/TECH_DEBT-HISTORY.md`. Cleaner commit file lists: `d503ad1` → TECH_DEBT + archive; `8f0e3ad` → CLEANUP_ANSWERS; `ffe4d1f` → CLEANUP_ANSWERS + TECH_DEBT; `f6501d1` → CLEANUP_ANSWERS. Every change maps to approved cleanup register work: TD-265/TD-270/TD-273 closed `done` + archived; TD-287 moved to the live table and stays `candidate`; TD-288..TD-295 registered `candidate`; TD-134/TD-240 evidence updates; D94-shifted refs refreshed mechanically; cleanup-D93 review block removed from live (verbatim in archive) and cleanup-D94 review appended. Forbidden-path diff empty. |
+| R1 blocker 1 fixed — dead-ref count | **PASS** | `make audit` on this HEAD → `INFO dead-ref 1709 path-like tokens checked in 33 docs; 26 allowlisted/historical` (`audit: 0 fail, 0 warn, 12 info`, rc=0). Both `TECH_DEBT.md:234` and `CLEANUP_ANSWERS.md:71,120` quote `1709 ...; 26 allowlisted/historical` consistently. |
+| R1 blocker 2 fixed — archive citation | **PASS** | `nl -ba docs/engineering/archive/TECH_DEBT-HISTORY.md \| sed -n '2335,2356p'` → heading `## D93 review (cleanup of merged D93)` at :2338, narrative block :2340-2352 (file 2352 lines). `TECH_DEBT.md:245` and `CLEANUP_ANSWERS.md:73,87` cite `:2340-2352`. Independent comparison: the 13 D93-review lines removed from `TECH_DEBT.md` are byte-identical to archive lines `:2340-2352` (the 14th removed line is the appended TD-287 row, now in the live table). |
+| R1 blocker 3 fixed — pre-D94-stale refs disclosure | **PASS** | `TECH_DEBT.md:244` now states TD-076/TD-127 were mechanically shifted with the D94 delta and "All are pre-existing debt left unrepaired in this cleanup"; `CLEANUP_ANSWERS.md:65` states they "remain pre-existing stale debt beyond EOF ... left unrepaired, not untouched". Observed EOF: `wc -l src/socius_engine/orchestrator/turn.py src/socius_engine/orchestrator/tick_engine.py` → 1046 / 761 lines; shifted citations `turn.py:1298-1304`/`:1303-1309` and `tick_engine.py:1178-1203` are indeed beyond EOF. |
+| TD closures backed by merged D94 code + tests | **PASS** | **TD-265**: `src/socius_engine/orchestrator/tick_engine.py:644-650` excludes `player:*` from adapter dispatch while keeping `TickReport.commands`; `src/socius_engine/simulation/adapter.py:139-155,241-275` adds per-command fault-isolated `AdapterCommandFailures`; pinned by `tests/unit/test_d94_adapter_isolation.py` and `test_tick_engine_isolates_one_bad_adapter_command_and_keeps_good_ones`. **TD-270**: trust-neutral documented at `docs/engineering/API.md:612`; `gatekeeper.py:248-257` returns only `speak` for a Player listener; `tick_player.py:170-183` writes `player_speak` (+ optional `player_introduce`, never `relation_note`); pinned by `test_gatekeeper_player_speak_is_trust_neutral_and_keeps_agent_behaviour` and the D94 integration test. **TD-273**: `examples/bridge/server.py:991-998,1372`, `examples/society/index.html:478-487,1668`, `examples/town2d/index.html:672-673` label `you (alice)`; pinned by `test_d94_player_speaker_labels_you_alice_in_society_and_town2d`. Targeted run: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit/test_d94_adapter_isolation.py tests/unit/test_d94_player_speaker.py::test_tick_engine_isolates_one_bad_adapter_command_and_keeps_good_ones tests/unit/test_d94_player_speaker.py::test_gatekeeper_player_speak_is_trust_neutral_and_keeps_agent_behaviour tests/unit/test_d92_demo_truth.py::test_d94_player_speaker_labels_you_alice_in_society_and_town2d -q -o addopts="" -p no:cacheprovider` → `11 passed in 0.50s`. Candidate rows TD-288..TD-295 spot-checked against source: `writer.py:579-624` duplicates `_introduce_params`/`_player_introduce_params`; `turn_player.py:52-122` matches TD-289/TD-294; `examples/society/index.html:473-487` `isPlayerActorKey` spans `player|narrator|system|world|engine`, matching TD-293; `tick_player.py:123,173` reads `introduces_as` twice, matching TD-295. |
+| Register integrity / counts | **PASS** | Independent parse of `TECH_DEBT.md`: **201** live rows = **196 `candidate`**, **3 `closed-by-note`**, **2 `done`** (TD-236, TD-238), 0 duplicate IDs; every row splits into 6 structural cells (pipes inside backtick code spans ignored; escaped `\|` preserved); removed live IDs are TD-265/TD-270/TD-273; added live IDs include TD-287 and TD-288..TD-295. Archive: **88** rows (80 `done`, 8 `rejected`), 0 duplicates, no live/archive overlap (was 85, +3 TD-265/TD-270/TD-273 `done` in ID order after TD-249). All 8 new candidate rows and every changed row pass the 6-cell structural check. |
+| No behavioural / API / schema / dependency / generated / thesis / DOCX change | **PASS** | All diffed files are Markdown register/archive/evidence files (plus the superseded prior audit report); forbidden-path diff is empty. No `src/`, test, prompt, Cypher, schema, migration, fixture, harness, benchmark result, dependency/lockfile, world, scenario, example, thesis or DOCX change; no generated artefact modified. Benchmark-neutral cleanup. |
+| Lint / format / strict mypy | **PASS** | From the worktree: `.venv/bin/ruff check .` → `All checks passed!`; `.venv/bin/ruff format --check .` → `343 files already formatted`; `MYPY_CACHE_DIR=/tmp/audit-chore-d94-r2-mypy .venv/bin/mypy --strict src/socius_engine` → `Success: no issues found in 116 source files` (all rc=0). |
+| Unit / contract / e2e | **PASS** | From the worktree: `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` → **`2173 passed, 1 skipped in 19.00s`**, rc=0 (skip is the named loopback-bind test; counts match `CLEANUP_ANSWERS.md`; the quoted `18.95s`/`21.66s` are host timing noise). |
+| `make audit` / benchmark-neutral | **PASS** | From the worktree: `make audit` → `audit: 0 fail, 0 warn, 12 info`, rc=0; both bench rows `stamped 3067aaf1544166df7c3790f5d7d8070d617a4a6c; only docs/artefacts changed since benchmarks/results/{summary,ablations/summary}.csv`; gate-status README block matches `133 closed gates`; dead-ref `1709 path-like tokens checked in 33 docs; 26 allowlisted/historical`. |
+| Cleaner evidence accuracy | **PASS** | Header fields (`Gate`, `Lifecycle`, branch/worktree, base `main @ 37d8a90`, commits, `Verdict: READY`, `Benchmark: neutral`, `Waiver: none`), dead-ref figure, archive range, ref-shift disclosure, register counts, approval-queue limitation, and all test/lint/mypy/audit outputs match the tree. Cleaner commits touch only `TECH_DEBT.md`, `archive/TECH_DEBT-HISTORY.md` and `CLEANUP_ANSWERS.md`; `check-role-scope.sh cleaner 4ccea46` → `check-role-scope: OK (cleaner, base=4ccea46)` (branch-wide `cleaner main` lists only the auditor-owned `AUDIT_REPORT.md` from the prior report commit, untouched by the cleaner). |
 
 ## Blockers
 
 None.
 
-## Non-blocking observations
-
-- **Evidence count nit (does not affect scope).** `docs/engineering/AUDIT_ANSWERS.md:322` describes
-  `src/socius_engine/**` as "30 files"; the audited diff contains **23** `src/` files (45 files
-  total). Every changed path is inside the allowed gate boundary and `check-role-scope.sh` is OK,
-  so the scope conclusion is unaffected; the parenthetical is simply miscounted and can be corrected
-  opportunistically in a future edit.
-- **Integration/concurrency runner environment.** In this auditor sandbox the testcontainers
-  Reaper cannot connect to the Docker socket (`PermissionError` on `s._connect((container_host,
-  container_port))`), so the unmodified `tests/integration`/`tests/concurrency` commands fail at
-  fixture setup. Both suites were run against the real Neo4j container on port 7688 with
-  `PYTHONPATH=/tmp/audit-d91-shim` (a stdlib-only `testcontainers.neo4j` stub, the same shim the
-  implementer disclosed), after clearing the database: `224 passed in 34.63s` and `6 passed in
-  3.71s`. This is an environment-only limitation, not a repo finding.
-- **Prompt sidecar is untracked.** `benchmarks/results/external/d94-pair/post/prompts.jsonl` is
-  present in the worktree and verified for the prompt-clause/PYTANIA counts, but is gitignored and
-  not committed (same pattern as the merged D93 pair; `summary.json` records `capture_prompts:
-  true` and `prompt_sidecar: "prompts.jsonl"`). No gate finding; the tracked pair trace/summary and
-  the deterministic engine tests carry the gate evidence.
-
 ## Required remediation for this gate
 
-None. A1–A8 are independently verified, all required gates are green, baseline-fails reproduce, the
-recorded pair describes the audited source tree (`git diff 39d5b3e..HEAD -- src tests examples
-benchmarks/harness tools` is empty), scope is inside `D94-D1`, and `Ready for merge: yes` is a
-verdict only — no merge or push was performed by the auditor.
+None. The worktree is clean, the diff is docs/register/archive-only and benchmark-neutral, the
+three Round D94-R1 documentation/evidence findings are corrected and verified, and lint, format,
+strict mypy, unit/contract/e2e and `make audit` are green. `Ready for merge: yes` means the
+architect may request approval to merge; it is not a merge command.
+
+## Non-blocking observations
+
+- Branch-wide `bash automation/workflow/check-role-scope.sh cleaner main` currently reports
+  `docs/engineering/AUDIT_REPORT.md` as out of scope because the prior auditor report commit
+  (`4ccea46`) is on the branch since `main`; the cleaner never edited that file, and all cleaner
+  commits are docs/register/answers-only (`check-role-scope.sh cleaner 4ccea46` → OK). This is
+  the same auditor-commit exception noted in cleanup-D93.
+- `docs/engineering/CLEANUP_ANSWERS.md` quotes pytest duration `18.95s`; the re-audit observed
+  `19.00s`. Pass/skip counts are identical (`2173 passed, 1 skipped`); duration is host timing
+  noise, not an evidence defect.
+- Integration/concurrency suites were not re-run in cleanup: the worktree diff changes no
+  engine/source/migration/fixture file, and testcontainers cannot reach its loopback port in this
+  sandbox (`PermissionError: [Errno 1] Operation not permitted`). The merged feature Round
+  D94-R1 audit covered them on the same engine code.
+- `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks PyPI; the
+  cleaner used `rg`/AST inspection, consistent with prior cleanup rounds.
