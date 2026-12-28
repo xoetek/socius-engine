@@ -141,6 +141,19 @@ class GraphRepository:
                 "neighbours": record["neighbours"] or [],
             }
 
+    async def agent_names(self) -> dict[str, str]:
+        """D93: all agent keys → true names, for world-wide observer-scoped redaction."""
+        query = read_query("agent_names")
+        async with self._session() as session:
+            result = await session.run(query)
+            names: dict[str, str] = {}
+            async for record in result:
+                name = record["name"]
+                if name is None or not str(name).strip():
+                    continue
+                names[str(record["key"])] = str(name)
+            return names
+
     async def ego_subgraph(
         self,
         agent_key: str,
@@ -217,6 +230,7 @@ class GraphRepository:
     async def recent_events(
         self, agent_key: str, tick: int, *, window: int = 20, limit: int = 15
     ) -> list[dict[str, Any]]:
+        """Recent events with D93-D2 listener/target(s) and visibility/private metadata."""
         async with self._session() as session:
             result = await session.run(
                 read_query("recent_events"),
@@ -225,33 +239,25 @@ class GraphRepository:
                 window=window,
                 limit=limit,
             )
-            return [dict(record["event"]) async for record in result]
+            rows: list[dict[str, Any]] = []
+            async for record in result:
+                event = dict(record["event"])
+                try:
+                    raw_targets = record["targets"]
+                except (KeyError, IndexError):
+                    raw_targets = []
+                targets = sorted(str(t) for t in (raw_targets or []) if t is not None)
+                event["targets"] = targets
+                event["target"] = targets[0] if targets else None
+                event["private"] = str(event.get("visibility") or "").upper() == "PRIVATE"
+                rows.append(event)
+            return rows
 
     async def recent_events_with_targets(
         self, agent_key: str, tick: int, *, window: int = 20, limit: int = 15
     ) -> list[dict[str, Any]]:
-        """Harness-only (D71): recent events plus the named listener target per event.
-
-        Uses ``recent_events_targets.cypher``; ``recent_events`` (the S1 prompt-path query)
-        is left untouched.
-        """
-        async with self._session() as session:
-            result = await session.run(
-                read_query("recent_events_targets"),
-                agent_key=agent_key,
-                tick=tick,
-                window=window,
-                limit=limit,
-            )
-            rows: list[dict[str, Any]] = []
-            async for record in result:
-                event = dict(record["event"])
-                raw_targets = record["targets"] or []
-                targets = sorted(str(t) for t in raw_targets if t is not None)
-                event["targets"] = targets
-                event["target"] = targets[0] if targets else None
-                rows.append(event)
-            return rows
+        """Harness reader (D71/D93): same query and row shape as the S1 prompt path."""
+        return await self.recent_events(agent_key, tick, window=window, limit=limit)
 
     async def event_participants(self, event_key: str, *, speaker_key: str) -> list[str]:
         """Participants (listeners + witnesses) of a committed Event, speaker excluded (D46-T1)."""

@@ -22,7 +22,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from socius_engine.domain import ErrorCode, SpeakTo
-from socius_engine.graph.snapshot import GraphContext, GraphNode
+from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode
 from socius_engine.inference import InferenceCapabilities, InferenceOutcome
 from socius_engine.orchestrator import turn as turn_module
 from socius_engine.orchestrator.turn import (
@@ -144,8 +144,12 @@ def _ctx() -> GraphContext:
                 key="barris", label="Agent", props={"name": "Barris", "visibility": "PUBLIC"}
             ),
             GraphNode(key="kael", label="Agent", props={"name": "Kael", "visibility": "PUBLIC"}),
+            GraphNode(key="karczma", label="Location", props={"visibility": "PUBLIC"}),
         ),
-        edges=(),
+        edges=(
+            GraphEdge(type="LOCATED_IN", source="barris", target="karczma", props={}),
+            GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
+        ),
     )
 
 
@@ -255,7 +259,14 @@ async def test_blocked_repeat_is_one_repairable_rejection_not_a_degradation() ->
 def test_d22_clause_is_in_the_system_prompt_and_schema_is_unchanged() -> None:
     assert D22_CLAUSE in SYSTEM_PROMPT
     # No schema/field/length change: SpeakTo's shape and dialogue limit are untouched (D22).
-    assert set(SpeakTo.model_fields) == {"rationale", "type", "target_agent_id", "dialogue", "tone"}
+    assert set(SpeakTo.model_fields) == {
+        "rationale",
+        "type",
+        "target_agent_id",
+        "dialogue",
+        "tone",
+        "introduces_as",
+    }
     dialogue_schema = SpeakTo.model_json_schema()["properties"]["dialogue"]
     assert dialogue_schema["maxLength"] == 1200
     assert dialogue_schema["minLength"] == 1

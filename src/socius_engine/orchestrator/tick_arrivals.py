@@ -61,12 +61,6 @@ class TickArrivalMixin(_TickEngineBase):
                     [str(item) for item in raw_path] if isinstance(raw_path, (list, tuple)) else []
                 )
                 moving_from = row.get("from_key") or row.get("moving_from")
-                raw_agent_name = row.get("agent_name")
-                agent_label = (
-                    raw_agent_name.strip()
-                    if isinstance(raw_agent_name, str) and raw_agent_name.strip()
-                    else agent_key
-                )
                 raw_to_name = row.get("to_name")
                 to_label = (
                     raw_to_name.strip()
@@ -90,7 +84,7 @@ class TickArrivalMixin(_TickEngineBase):
                 else:
                     legs = [leg for leg in (from_label, to_label) if leg]
                     route_text = " -> ".join(legs) if legs else to_key
-                summary = arrival_summary(agent_label, to_label, route_text)
+                summary = arrival_summary(to_label, route_text)
                 namespace = f"{MOVE_TURN_NAMESPACE}:{agent_key}:{scheduled}"
                 graph_version = await self._graph_version()
                 ctx = GraphContext(

@@ -88,6 +88,25 @@ def _ctx(
         edges.append(GraphEdge(type="LOCATED_IN", source="barris", target=barris_at, props={}))
     if marta_at:
         edges.append(GraphEdge(type="LOCATED_IN", source="marta", target=marta_at, props={}))
+    # D93: the observer already introduced/learned the co-located agents' names.
+    if kael_at == "karczma" and barris_at == "karczma":
+        edges.append(
+            GraphEdge(
+                type="CALLS",
+                source="kael",
+                target="barris",
+                props={"name": "Barris", "learned_tick": 0},
+            )
+        )
+    if kael_at == "karczma" and marta_at == "karczma":
+        edges.append(
+            GraphEdge(
+                type="CALLS",
+                source="kael",
+                target="marta",
+                props={"name": "Marta", "learned_tick": 0},
+            )
+        )
     nodes.extend(extras)
     edges.extend(extra_edges)
     return GraphContext(

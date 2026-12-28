@@ -399,7 +399,7 @@ def test_rendered_mock_prompt_renders_fact_with_display_names() -> None:
     assert len(fact_lines) == 1
     fact_line = fact_lines[0]
     assert fact_line.startswith("FAKT f_manifest_work|")
-    assert "|s=Kael|" in fact_line
+    assert "|s=a:kael (Kael)|" in fact_line
     assert "|p=PRACUJE_W|" in fact_line
     assert "|o=Karczma|" in fact_line
     assert "s=kael" not in text
@@ -411,10 +411,10 @@ def test_rendered_mock_prompt_includes_event_and_knows_lines() -> None:
     text = prepared.messages[-1]["content"]
 
     assert prepared.truncated is False
-    assert 'ZDARZ t=0 a:kael (Kael) -> a:barris (Barris): "Kael wita Barrisa."' in text
-    assert "KRAW a:kael (Kael)|KNOWS|a:barris (Barris)|trust=0.3|aff=0.4" in text
+    assert 'ZDARZ t=0 a:kael (Kael) -> a:barris (nieznajomy): "Kael wita nieznajomy."' in text
+    assert "KRAW a:kael (Kael)|KNOWS|a:barris (nieznajomy)|trust=0.3|aff=0.4" in text
     assert "PYTANIA" in text.splitlines()
-    assert 'PYTANIE od a:barris (Barris) (czeka na odpowiedź): "Kael, czy oddasz dług?"' in text
+    assert 'PYTANIE od a:barris (nieznajomy) (czeka na odpowiedź): "Kael, czy oddasz dług?"' in text
 
 
 def test_mock_question_row_drives_pytania_and_mock_context_hash(
@@ -423,7 +423,7 @@ def test_mock_question_row_drives_pytania_and_mock_context_hash(
     base = _base_manifest()
     base_text = _prepare_mock_turn(0).messages[-1]["content"]
     assert "PYTANIA" in base_text.splitlines()
-    assert "PYTANIE od a:barris (Barris)" in base_text
+    assert "PYTANIE od a:barris (nieznajomy)" in base_text
 
     original_row = prompt_manifest._mock_question_row
 
@@ -449,8 +449,10 @@ def test_event_line_format_change_moves_mock_context_hash(
 ) -> None:
     base = _base_manifest()
 
-    def changed_event_lines(self: Any, events: Any, agent_names: Any = None) -> list[str]:
-        del self, agent_names
+    def changed_event_lines(
+        self: Any, events: Any, agent_names: Any = None, **kwargs: Any
+    ) -> list[str]:
+        del self, agent_names, kwargs
         return [
             f"EVENT {event.get('key')} {event.get('summary')}"
             for event in sorted(events, key=lambda item: str(item.get("key") or ""))

@@ -454,7 +454,7 @@ async def test_arrive_action_is_lease_guarded_but_skips_think_clock() -> None:
     assert "L4_think_clock" not in names
     arrive_params = dict(driver.calls)["T19_arrive"]
     assert arrive_params["arrive_event_key"] == "e_move:kael:2:arrive"
-    assert arrive_params["summary"] == "Kael przybywa do Rynek"
+    assert arrive_params["summary"] == "przybywa do Rynek"
     assert arrive_params["expected_version"] == 0
 
 
@@ -668,6 +668,127 @@ async def test_update_task_without_requires_settled_skips_guards() -> None:
     driver = _FakeDriver(script={"T5_update_task": [{"version": 2}]})
     await Writer(driver)._apply(driver.tx(), turn, action, 0)
     assert [name for name, _ in driver.calls] == ["T5_update_task"]
+
+
+async def test_speak_target_guard_present_checks_t26_then_commits_t2() -> None:
+    action = _action("speak", target_key="barris", summary="Cześć.")
+    turn = _turn(action, tick=3)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "kael", "target_key": "barris"}],
+            "T2_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T2_speak"]
+    assert driver.calls[0][1] == {"agent_key": "kael", "target_key": "barris", "tick": 3}
+
+
+async def test_speak_target_guard_departed_target_raises_regenerate() -> None:
+    action = _action("speak", target_key="barris", summary="Cześć.")
+    turn = _turn(action, tick=3)
+    driver = _FakeDriver(script={"T26_speak_target_present": [None]})
+    with pytest.raises(Conflict) as excinfo:
+        await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    exc = excinfo.value
+    assert exc.code is ErrorCode.E_TARGET_LEFT
+    assert exc.policy is ConflictPolicy.REGENERATE
+    assert exc.guard == "speak_target_present"
+    assert exc.node == "barris"
+    assert exc.details["expected"] == "co_located"
+    assert exc.details["actual"] == "target_left"
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present"]
+
+
+@pytest.mark.parametrize("targets", [["barris", "marta"], ("barris",)])
+async def test_speak_target_guard_derives_target_from_targets_first_entry(
+    targets: list[str] | tuple[str, ...],
+) -> None:
+    action = _action("speak", targets=targets, summary="Cześć.")
+    turn = _turn(action, tick=4)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "kael"}],
+            "T2_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T2_speak"]
+    assert driver.calls[0][1] == {"agent_key": "kael", "target_key": "barris", "tick": 4}
+
+
+@pytest.mark.parametrize("targets", [[], "barris", {"0": "barris"}, None])
+async def test_speak_target_guard_without_usable_target_uses_empty_target_key(
+    targets: Any,
+) -> None:
+    action = _action("speak", targets=targets, summary="Cześć.")
+    turn = _turn(action, tick=5)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "kael"}],
+            "T2_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T2_speak"]
+    assert driver.calls[0][1] == {"agent_key": "kael", "target_key": "", "tick": 5}
+
+
+async def test_player_speak_target_guard_uses_bound_agent_and_commits_t23() -> None:
+    action = _action("player_speak", **_valid_player_speak())
+    turn = _turn(action, agent_key="kael", tick=6)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "kael"}],
+            "T23_player_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T23_player_speak"]
+    assert driver.calls[0][1] == {"agent_key": "kael", "target_key": "barris", "tick": 6}
+
+
+async def test_player_speak_target_guard_departed_target_raises() -> None:
+    action = _action("player_speak", **_valid_player_speak())
+    turn = _turn(action, tick=7)
+    driver = _FakeDriver(script={"T26_speak_target_present": [None]})
+    with pytest.raises(Conflict) as excinfo:
+        await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    exc = excinfo.value
+    assert exc.code is ErrorCode.E_TARGET_LEFT
+    assert exc.policy is ConflictPolicy.REGENERATE
+    assert exc.guard == "speak_target_present"
+    assert exc.node == "barris"
+    assert exc.details["expected"] == "co_located"
+    assert exc.details["actual"] == "target_left"
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present"]
+
+
+async def test_player_speak_target_guard_falls_back_to_turn_agent_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    action = _action("player_speak", target_key="barris")
+    turn = _turn(action, agent_key="marta", tick=8)
+
+    def _stub_params(
+        _self: Writer, turn: ValidatedTurn, action: ValidatedAction, _idx: int
+    ) -> dict[str, Any]:
+        return {
+            "agent_key": turn.agent_key,
+            "tick": turn.tick,
+            "target_key": action.params.get("target_key"),
+        }
+
+    monkeypatch.setattr(Writer, "_params", _stub_params)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "marta"}],
+            "T23_player_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T23_player_speak"]
+    assert driver.calls[0][1] == {"agent_key": "marta", "target_key": "barris", "tick": 8}
 
 
 @pytest.mark.parametrize(
@@ -1144,7 +1265,7 @@ def test_params_dispatches_move_and_arrive_validators() -> None:
     )
     assert move["to_key"] == "rynek"
     assert move["path"] == ["karczma", "rynek"]
-    assert move["summary"] == "Kael wyrusza do Rynek"
+    assert move["summary"] == "wyrusza do Rynek"
     assert move["expected_version"] == 0
     assert move["source"] == "llm"
     assert move["confidence"] == 1.0
@@ -1152,7 +1273,7 @@ def test_params_dispatches_move_and_arrive_validators() -> None:
     arrive = writer._params(turn, ValidatedAction(kind="arrive", params=_arrive_raw()), 0)
     assert arrive["arrive_event_key"] == "e_move:kael:2:arrive"
     assert arrive["arrival_tick"] == 2
-    assert arrive["summary"] == "kael przybywa do rynek"
+    assert arrive["summary"] == "przybywa do rynek"
     assert arrive["expected_version"] == 0
 
 
@@ -1163,7 +1284,7 @@ def test_move_params_valid_defaults_hints_path_and_summary_truncation() -> None:
         "to_key": "rynek",
         "travel_ticks": 2,
         "path": ["karczma", "rynek"],
-        "summary": "kael wyrusza do rynek",
+        "summary": "wyrusza do rynek",
     }
 
     hinted = Writer._move_params(
@@ -1173,7 +1294,7 @@ def test_move_params_valid_defaults_hints_path_and_summary_truncation() -> None:
             params=_move_raw(agent_name="  Kael  ", to_name=" Rynek "),
         ),
     )
-    assert hinted["summary"] == "Kael wyrusza do Rynek"
+    assert hinted["summary"] == "wyrusza do Rynek"
 
     tuple_path = Writer._move_params(
         turn,
@@ -1252,7 +1373,7 @@ def test_arrive_params_default_tick_hints_summary_and_event_key() -> None:
     )
     assert defaulted == {
         "to_key": "rynek",
-        "summary": "kael przybywa do rynek",
+        "summary": "przybywa do rynek",
         "arrive_event_key": "e_move:kael:7:arrive",
         "arrival_tick": 7,
     }
@@ -1269,7 +1390,7 @@ def test_arrive_params_default_tick_hints_summary_and_event_key() -> None:
             },
         ),
     )
-    assert hinted["summary"] == "Kael przybywa do Rynek"
+    assert hinted["summary"] == "przybywa do Rynek"
     assert hinted["arrive_event_key"] == "e_move:kael:0:arrive"
     assert hinted["arrival_tick"] == 0
 
@@ -1329,7 +1450,7 @@ def test_transfer_gold_params_defaults_hints_summary_and_amount_bounds() -> None
     assert base == {
         "to_key": "barris",
         "amount": 5,
-        "summary": "kael płaci 5 grzywien barris",
+        "summary": "płaci 5 grzywien",
     }
 
     hinted = Writer._transfer_gold_params(
@@ -1339,16 +1460,16 @@ def test_transfer_gold_params_defaults_hints_summary_and_amount_bounds() -> None
             params=_gold_raw(agent_name="  Kael  ", to_name=" Barris "),
         ),
     )
-    assert hinted["summary"] == "Kael płaci 5 grzywien Barris"
+    assert hinted["summary"] == "płaci 5 grzywien"
 
     explicit = Writer._transfer_gold_params(
         turn,
         ValidatedAction(
             kind="transfer_gold",
-            params=_gold_raw(summary="Kael płaci 5 grzywien Barris"),
+            params=_gold_raw(summary="płaci 5 grzywien"),
         ),
     )
-    assert explicit["summary"] == "Kael płaci 5 grzywien Barris"
+    assert explicit["summary"] == "płaci 5 grzywien"
 
     truncated = Writer._transfer_gold_params(
         turn,

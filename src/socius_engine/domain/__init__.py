@@ -84,6 +84,8 @@ from .enums import (
     Visibility,
 )
 from .errors import (
+    REPAIR_HINTS,
+    TARGET_LEFT_REPAIR_HINT,
     ActionBudgetExceeded,
     Conflict,
     ConflictPolicy,
@@ -340,6 +342,8 @@ __all__ = [
     "DIRECTIONAL_TYPES",
     "DIRECTIONAL_TYPE_LIST",
     "EXPANDABLE_LABELS",
+    "REPAIR_HINTS",
+    "TARGET_LEFT_REPAIR_HINT",
     "FUNCTIONAL_PREDICATES",
     "HOP1_TYPES",
     "HOP1_TYPE_LIST",

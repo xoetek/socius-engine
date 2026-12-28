@@ -99,6 +99,7 @@ def _ctx(*, task_status: str = "open") -> GraphContext:
         ),
         edges=(
             GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
+            GraphEdge(type="LOCATED_IN", source="barris", target="karczma", props={}),
             GraphEdge(type="CONNECTS", source="karczma", target="rynek", props={"travel_ticks": 2}),
         ),
     )

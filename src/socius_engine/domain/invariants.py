@@ -1,4 +1,4 @@
-"""SSoT invariants (INV-01..INV-15) and their consistency-check names (C1..C14).
+"""SSoT invariants (INV-01..INV-16) and their consistency-check names (C1..C15).
 
 Each invariant is asserted either in the writer transaction, in the retrieval predicate, or by a
 ``graph/cypher/checks`` query run after every turn in debug mode and always in acceptance tests
@@ -122,9 +122,17 @@ INVARIANTS: tuple[Invariant, ...] = (
         "same transaction",
         "C14",
     ),
+    Invariant(
+        "INV-16",
+        "Name claims (CALLS) have Agent endpoints, one active claim per (observer,target), "
+        "learned_tick <= world tick and evidence_event_id resolving to an Event",
+        "T25_introduce writes CALLS per speech observer (listener + witnesses); C15 checks "
+        "endpoints, uniqueness, temporal soundness and evidence existence",
+        "C15",
+    ),
 )
 
 CHECK_BY_INVARIANT: dict[str, str] = {inv.code: inv.check for inv in INVARIANTS if inv.check}
 
 # Consistency check names, in canonical order (A §1.4).
-CHECKS: tuple[str, ...] = tuple(f"C{i}" for i in range(1, 15))
+CHECKS: tuple[str, ...] = tuple(f"C{i}" for i in range(1, 16))

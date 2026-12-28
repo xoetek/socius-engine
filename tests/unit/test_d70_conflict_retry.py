@@ -22,7 +22,7 @@ from socius_engine.domain import (
     TickReport,
     TurnRejected,
 )
-from socius_engine.graph.snapshot import GraphContext, GraphNode
+from socius_engine.graph.snapshot import GraphContext, GraphEdge, GraphNode
 from socius_engine.inference import InferenceOutcome
 from socius_engine.orchestrator.context_builder import BuiltContext
 from socius_engine.orchestrator.turn import PreparedTurn, TurnRunner
@@ -78,6 +78,11 @@ class _Retriever:
                 GraphNode(
                     key="barris", label="Agent", props={"name": "Barris", "visibility": "PUBLIC"}
                 ),
+                GraphNode(key="karczma", label="Location", props={"visibility": "PUBLIC"}),
+            ),
+            edges=(
+                GraphEdge(type="LOCATED_IN", source="kael", target="karczma", props={}),
+                GraphEdge(type="LOCATED_IN", source="barris", target="karczma", props={}),
             ),
         )
         # Each fresh snapshot observes the next committed version, like a live graph.

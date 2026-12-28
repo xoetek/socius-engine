@@ -571,6 +571,12 @@ def test_envelope_normalisation_value_preserving_and_hoist_semantics(
         for key, value in working_fields.items():
             if key == "tone" and action_type == "SPEAK_TO" and value not in _SPEAK_TONES:
                 continue
+            if (
+                key in {"rationale", "dialogue"}
+                and not _non_empty_text(value)
+                and _non_empty_text(cleaned.get(key))
+            ):
+                continue  # decision -> action fill is asserted in the field loop below
             assert kept.get(key) == value
         for field in ("rationale", "dialogue"):
             decision_in = payload.get(field)
@@ -614,7 +620,12 @@ def test_envelope_normalisation_value_preserving_and_hoist_semantics(
                 continue
             first = raw_action[present[0]]
             if any(raw_action[key] != first for key in present[1:]):
-                assert canonical not in kept
+                # The aliases are not guessed into the canonical key; only the D16-T1
+                # decision->action fill may still populate an empty canonical dialogue.
+                assert canonical not in {k for k in working if k in fields}
+                if canonical in kept:
+                    assert canonical == "dialogue"
+                    assert kept[canonical] == cleaned.get("dialogue")
                 for key in present:
                     assert histogram.get(f"action.{key}") == 1
     else:
