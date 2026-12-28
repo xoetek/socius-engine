@@ -18534,3 +18534,252 @@ $ make audit
 
 ---
 
+---
+
+---
+
+# D94 (active) — player as a distinct, contactable speaker (owner option B)
+
+**Purpose (owner decision 2026-12-27).** The human stays a **distinct speaker** (`player:alice`,
+never the bound agent's voice) — option B, chosen over the bound-agent-voice option — and becomes
+a first-class participant NPCs can **name, address and reply to**. The 2026-12-27 live run
+(`demo:42`, 89 ticks) showed the mixing: at t30 `player:alice` and `agent_0000` both addressed
+`agent_0008`; at t15 Aldona answered the player's line with *"Kaelu, słyszałeś…"* to `agent_0000`;
+the target's prompt showed the raw key `player:alice`; a question asked by the player could never
+close (D74 reply predicate needs the asker to be a `SPEAK_TO` target, and `SPEAK_TO` targets must
+be `:Agent`); and the player's `SPEAK_TO` command reached the agent-scoped adapter
+(`ValueError: unknown agent 'player:alice'` → 5 degraded ticks, 45 dropped commands, TD-265).
+**D59-D1 is preserved** (`Player` is a record/`:Entity:Player`, never an `:Entity:Agent`, no god
+mode); D59-D2 is extended, not replaced. D93's identity rules apply to the player too: a human's
+name is learned by introduction (`introduces_as`), strangers render `(nieznajomy)`.
+**Touches `src/` → full cleaner → auditor cleanup after merge.**
+
+**Decisions (architect, 2026-12-28 at promotion under the owner's standing delegation):**
+
+- **D94-D1 — boundary.** Writes: `src/socius_engine/**`, `tests/**`,
+  `benchmarks/results/**` (pair, manifest pair, any mock re-stamp),
+  `docs/engineering/AUDIT_ANSWERS.md`, and **small `examples/` labels only** for TD-273
+  (`examples/bridge/server.py` `by_speaker` + `examples/society/index.html` speaker chart: show
+  the player as `you (alice)` / a labelled participant, never the raw `player:*` key — no other
+  UI change). `ImplementerWrite: benchmarks/results` (bench-stamp rule).
+  `tools/prompt_manifest.py` and `benchmarks/harness/ab_external.py`/`metrics.py` only if a
+  manifest input or the D74 question metrics strictly need a line — disclose each line. No
+  `world/**`, `scenarios/**`, `migrations/**` (unless a migration is strictly required and
+  disclosed), no `automation/**`, `Makefile`, no new dependency, no thesis/DOCX, no
+  `README.md`/`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`.
+- **D94-D2 — the player is a named, addressable participant in prompts.** The prompt-path
+  identity rules extend to `:Entity:Player` nodes: a Player reference renders as the observer's
+  `CALLS` claim (`player:alice (alice)`) or `(nieznajomy)` with the key intact — **never** as an
+  `AGENT …` line (`context_builder._node_line` currently labels any non-Fact/Event/Item/Location
+  node `AGENT`; give Player its own form or keep it out of node lines) and never by leaking the
+  Player node's true `name` to an observer who was not told. **Player introductions reuse
+  D93-D4:** `submit_player_message(..., introduces_as=...)` (optional, 1..40 validated) and the
+  player speech path write per-observer `CALLS` claims (observer `:Agent` → `:Player`) for the
+  listener + co-located witnesses in the same turn commit, `evidence_event_id` = that event; the
+  C15/INV-16 check accepts `:Player` as a `CALLS` target. The pinned prompt clause gains one
+  line: a human participant may speak in the world and their name is learned only when they give
+  it. Tests: player ref renders claim or `(nieznajomy)` + key; never an `AGENT` line; claim
+  written for listener + witnesses only; no true-name leak.
+- **D94-D3 — the human can be the addressee.** `SPEAK_TO.target_agent_id` may name an existing
+  `:Entity:Player` (`validators._reference_fields` accepts Agent|Player; `T2_speak` must MATCH
+  the existing listener node instead of `MERGE (t:Entity:Agent {key: …})` — a player target must
+  never create a phantom Agent). A Player's location is derived from the **bound agent's** open
+  `LOCATED_IN` (D59-D1 binding `player:<id> → agent`), so co-location is enforced against the
+  bound agent's location; witnesses stay the co-located living agents (excluding the listener).
+  Public speech to a Player only — **private speech addressed to a Player is parked** (out of
+  scope). Tests: agent `SPEAK_TO player:alice` commits when co-located with the bound agent,
+  refuses when not, creates no Agent node, writes the listener edge; non-existent `player:*`
+  target refused typed.
+- **D94-D4 — replies and questions close both ways.** D74 `_question_lines` reply predicate
+  works with the player as asker (agent's later `SPEAK_TO` targeting `player:alice` closes the
+  player's question); question candidates addressed to an agent from `player:alice` still work;
+  the harness question metrics (`metrics.py` answered_lexical/any) count `:Player` targets like
+  Agent targets (disclose any harness line). Tests: player question → agent reply targeting
+  `player:alice` closes it (baseline-fail: cannot target a Player today); a player's question
+  surfaces in the listener's `PYTANIA`; witness to a player→agent question addressed to someone
+  else does not see it.
+- **D94-D5 — human speech is trust-neutral (architect decision).** A human's words do **not**
+  move the `KNOWS` trust/affinity graph: no `relation_note` for player speech (a `:Player` has no
+  `KNOWS` edge; D91-D5.2 stays Agent↔Agent). Documented in `API.md`, the pinned prompt clause
+  and the evidence — TD-270 becomes a recorded design decision, not a gap. Tests pin: player
+  `SPEAK_TO` (public or private) leaves every `KNOWS` edge/version unchanged.
+- **D94-D6 — no same-tick mixing: two distinct actors, deterministic attribution.** Player talk
+  and the bound agent's S1 turn may both happen in the same tick: each line is its own Event
+  with its own actor (`player:alice` vs `agent_0000`) in a deterministic order; the listener's
+  prompt shows two distinct speakers with their own names and a reply addresses the right one;
+  **a player utterance does not suppress the bound agent's S1 turn** (only possession actions
+  replace the turn per D59-D3 — owner option B: separate actor). The society speaker chart and
+  the town2d label show the player as `you (alice)` (not the raw key, TD-273). Tests: same-tick
+  player + agent speeches to one listener → two attributed events, each speaker named correctly,
+  the reply predicate links the reply to the right asker.
+- **D94-D7 — the player's command never reaches the agent-scoped adapter (TD-265).** Exclude
+  non-`:Agent` actor commands from `adapter.apply_actions` dispatch (or route the player
+  namespace separately) and make dispatch fault-isolated per command so one bad command cannot
+  void a batch; `TickReport.commands` still carries the player command (digest-covered, replay
+  unchanged). Baseline-fail: a tick with a player dialogue is `COMMIT`, `dispatch_failures == 0`,
+  not `degraded` (the 5 degraded player ticks of the 2026-12-27 run disappear); existing
+  session/replay digests stay identical when no player input is present.
+- **D94-D8 — docs, tests, manifest, pair.** `API.md` § "Player identity and authority"/"Talk"
+  updated (`SPEAK_TO` may target a Player; player actor naming + `introduces_as`; trust-neutral
+  rule; same-tick rule; D59-D2 extended, D59-D1 unchanged); tests pinning the raw key or
+  agent-only targets updated (disclose each); `pair_required` (prompt context/clause changes) →
+  recorded 80-tick pair at the D77 protocol v2 (seed 42, `deepseek-flash`, `--batch-size 16
+  --pause 0 --system2-every 5 --cognitive-budget 8 --workers 1`, `--budget-tokens 12000000`,
+  base `main` `e0e5c12` vs post, `dirty=false`, resolved model id, new pair dir); mock re-stamp
+  if the pinned digest moves (old → new recorded). Counts table: player messages/actions,
+  player introductions (`introduces_as` set / `CALLS` claims to the Player), NPC speeches
+  addressed to `player:alice` and questions closed by them, same-tick player+bound-agent
+  speeches, player-dialogue ticks and `dispatch_failures`/`degraded` (expected 0), `KNOWS` edge
+  delta from player speech (expected 0), D71/D77 metric set (negatives stated as results).
+- **D94-D9 — out of scope.** Player↔player dialogue; private speech addressed to a Player
+  (parked); multiple bindings per agent; auth/approval signatures (D85-a); D90 transport;
+  worldgen/fixtures; death/birth/age (`D98`+); remaining D95 items (TD-266 schema repair,
+  TD-271 transit race, TD-268/274/269); thesis/DOCX; new dependencies.
+
+**Tasks.**
+
+- **D94-T1** — Player as a named participant: observer-scoped Player refs (`claim` or
+  `(nieznajomy)` + key, never an `AGENT` line), `introduces_as` on the player speech path,
+  `CALLS` → `:Player` + C15 extension, prompt clause (D2) + tests.
+- **D94-T2** — addressable listener: `SPEAK_TO` → `:Player`, `T2_speak` MATCH (no phantom Agent),
+  co-location via the bound agent's stay, validators/writer/gatekeeper (D3) + tests.
+- **D94-T3** — reply/question closure both ways + harness question metrics (D4) + tests.
+- **D94-T4** — trust-neutral player speech + same-tick attribution + `you (alice)` labels
+  (D5/D6; TD-273 small `examples/` edits) + tests.
+- **D94-T5** — dispatch: player commands excluded from the agent adapter, fault isolation
+  (D7, TD-265) + tests.
+- **D94-T6** — docs + manifest + recorded pair + re-stamp + evidence (D8): `AUDIT_ANSWERS.md`
+  A1–A8, baseline-fails, green gates, scope proof, counts table, negatives.
+
+**Acceptance (binding).**
+
+- **A1** — named participant evidence: code diff (`file:line`), the rendered Player ref
+  (claim / `(nieznajomy)` + key, never `AGENT`), `introduces_as` on the player path, claims
+  written for listener + witnesses only, no true-name leak, C15/INV-16 green.
+- **A2** — addressable listener evidence: `SPEAK_TO player:alice` commits co-located with the
+  bound agent and refuses otherwise; no phantom `:Agent` created; listener edge written;
+  non-existent player refused typed.
+- **A3** — reply/question evidence: a player question closes after the agent's reply to
+  `player:alice` (baseline-fail shown); player question in the listener's `PYTANIA`; harness
+  metrics updated.
+- **A4** — trust/same-tick/labels evidence: `KNOWS` unchanged by player speech (test);
+  same-tick player+agent speeches are two attributed events with correct names; society/town2d
+  show `you (alice)` not the raw key.
+- **A5** — dispatch evidence: player-dialogue tick `COMMIT`, `dispatch_failures == 0`, not
+  degraded; per-command fault isolation test; replay/digest unchanged without player input.
+- **A6** — docs/API evidence: `API.md` diff; updated tests disclosed; prompt clause diff.
+- **A7** — manifest `pair_required`, recorded pair path/flags/model/`dirty=false`, the counts
+  table + honest negatives paragraph, mock re-stamp old → new if due.
+- **A8** — green gates (`make test-fast`, `make lint`, `make typecheck`, `make test-prompts`,
+  `make audit` 0 fail, integration/concurrency) with exact commands + outputs; baseline-fails
+  for every new test; scope proof (allowed paths; `ImplementerWrite: benchmarks/results`
+  respected; `check-role-scope.sh` OK).
+
+**Evidence format.** claim + `file:line` + test name + exact command + its output; every count
+above; baseline-fails evidence for each new test (state the pre-gate result, not just "passes
+now"); the pair artifact directory; `make audit` output (`0 fail`).
+
+**Out of scope.** see D94-D9.
+
+**Definition of done.** A1–A8 hold; the human is a distinct speaker whom NPCs can name (via
+introduction), address and reply to; questions close both ways; human speech leaves `KNOWS`
+untouched; same-tick player + bound-agent speech is two correctly attributed events; player
+commands never degrade a tick or void the adapter batch; the society/town2d labels show
+`you (alice)`; the manifest is `pair_required` with a recorded 80-tick pair; mock re-stamp
+recorded; all gates green; the auditor's PASS closes D94.
+
+**Files to read.** `orchestrator/tick_player.py:93-230`, `domain/actions.py` (`SpeakTo`),
+`orchestrator/validators.py` (`_reference_fields`, co-location, `validate_player_dialogue`),
+`orchestrator/gatekeeper.py:240-290,403-440`, `graph/cypher/write/T2_speak.cypher`,
+`T23_player_speak.cypher`, `T25_introduce.cypher`, `graph/writer.py` (speak/player_speak/
+introduce params), `orchestrator/context_builder.py` (`_event_lines`, `_question_lines`,
+`_node_line`, `_observer_name_map`, `_admission_map`), `graph/cypher/read/recent_events.cypher`,
+`graph/repository.py`, `domain/invariants.py` + `orchestrator/consistency.py` (C15/INV-16),
+`domain/prompts_pl.py` (`SYSTEM_PROMPT`), `orchestrator/tick_engine.py` (dispatch path),
+`api/engine.py` (`submit_player_message`, `player_for_client`), `benchmarks/harness/metrics.py`
+(question metrics), `examples/bridge/server.py:1366-1370` (`by_speaker`),
+`examples/society/index.html` (speech chart), `docs/engineering/API.md` § player identity,
+`tests/unit/test_d59_participant.py`, `tests/unit/test_d93_speech_truth.py`,
+`docs/engineering/BACKLOG.md` § "Speech truth and participant identity" (D94 brief).
+
+---
+
+## D94 acceptance and merge record (architect, Round D94-R1)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D94-R1 (`Gate: D94`), audited commit
+`91bd7d8d9aa767defbbbb851a7d6d034ecc89ee6`, branch tip
+`218583c6c8e833894230204e2a8899feaaa18a8b` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`.
+
+**What shipped (owner option B — the player stays a distinct speaker, now contactable):**
+- **A1 named participant** — observer-scoped Player refs render `player:<id> (<claim|nieznajomy>)`
+  (never an `AGENT` line, never the true `name` prop; `GRACZ <ref>` line in a slice, true-name
+  redaction covers Player nodes); `submit_player_message(..., introduces_as=...)` (optional 1..40)
+  writes per-observer `CALLS` claims (`:Agent → :Player`) for listener + witnesses only via T27,
+  `evidence_event_id` = the speech Event; C15/INV-16 accept `:Player` as a `CALLS` target; pinned
+  prompt clause (one line); static `player_nodes.cypher` read for the prompt path.
+- **A2 addressable listener** — `SPEAK_TO.target_agent_id` accepts an existing `:Entity:Player`
+  (`PAY_GOLD` stays Agent-only); `T2_speak` MATCHes an existing Agent or Player listener (never
+  `MERGE`s a phantom Agent); Player location follows the bound agent's open `LOCATED_IN`
+  (`bound_agent_key` stamped/refreshed by T23); commit-time guard T26 resolves a Player through the
+  bound agent (refuses `E_TARGET_LEFT` when it left); non-existent `player:*` target refused typed;
+  public speech to a Player only (private-to-Player parked).
+- **A3 replies/questions both ways** — `recent_events` collects Player listener/target rows; a
+  player question surfaces in the listener's `PYTANIA` and closes when the agent's later `SPEAK_TO`
+  targets `player:alice` (same-tick selective closure); witnesses to other players' questions see
+  none; harness answerhood metrics count `:Player` targets like Agent targets.
+- **A4 trust-neutral + same-tick** — player speech (public or private) leaves every `KNOWS`
+  edge/version unchanged (no `relation_note`; D91-D5.2 stays Agent↔Agent; TD-270 becomes a recorded
+  design decision); same-tick player talk + bound-agent S1 turn = two attributed Events in
+  deterministic order (player command first; the utterance does not suppress the agent's turn);
+  society speaker chart and town2d label show `you (alice)`.
+- **A5 dispatch (TD-265)** — non-`Agent` (`player:*`) commands are excluded from
+  `adapter.apply_actions` but stay in `TickReport.commands` (digest/replay-covered); per-command
+  fault isolation (`AdapterCommandFailures`) so one bad command cannot void a batch; player-dialogue
+  ticks are `COMMIT`, `dispatch_failures == 0`, not degraded; replay/digest unchanged without
+  player input.
+- **A6–A8 docs/manifest/pair/gates** — `API.md` updated (SPEAK_TO may target a Player; actor
+  naming/`introduces_as`; trust-neutral rule; same-tick rule; D59-D2 extended, D59-D1 unchanged);
+  manifest `pair_required` (reproduced; `ab-d94-manifests/new.json`); recorded 80-tick pair
+  (`d94-pair/{base,post}`) base `e0e5c12` / post `39d5b3e` (both `dirty=false`, 80/80,
+  `DeepSeek-V4.1-Flash`; tokens 3,871,627 → 4,340,062; wall 902.8 s → 1042.1 s); mock re-stamp
+  `e7634846…` → `3067aaf1…` (30 + 40 rows, 0 changed non-stamp/non-`wall_s` fields); unit/contract/
+  e2e, integration, concurrency, lint, typecheck, test-prompts, coverage-ratchet and `make audit`
+  all green; baseline-fails reproduce; scope OK.
+
+**Pair counts (D94-R1, recorded sample):** degraded turns 10/522 = **1.92 %** → 20/554 = **3.61 %**
+(`E_SCHEMA_TYPE` 19, `E_TRUNCATED` 1 — the TD-266 class remains, D95's target); `answered_any@5`
+0.7400 → **0.7582**, `answered_lexical@5` 0.6900 → 0.6923; speech `id_leakage` 0/348 → 0/365;
+S2 summary `id_leakage` 0/14 → 1/14 (disclosed); closures 52/56 → **57/58**; S1 prompts carrying
+the D94 clause 672/672; prompts with `a:player:`/raw `player:*` outside the clause **0/0**;
+`PYTANIA` prompts 258/686; NPC `introduces_as` 116 → 128.
+
+**Contract note (V3 not applied for D94).** The couple's base and post arms were both run by the
+implementer (the architect's V3 base pre-run was not applied — the gate opened before the V3
+re-read); harmless to the artefact, noted for the record. V3 applies from D95 on.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my6pkszy-13ca` (`--gate D94`),
+`--by human`, note: owner standing delegation 2026-12-27 (remaining queue + Living world roadmap);
+`merge-gate.sh --require-human-approval feature/d94-player-speaker` → `OK`.
+
+**Merge record (no post-merge audit).** Merge commit
+`23f82b9f7ea497245594da2bd7fa6c8c8cfd0fe3` (`--no-ff` of `feature/d94-player-speaker` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d94-player-speaker^{tree}
+# 598a565e2158586c3ce634a234c3b5e63a33a44d == 598a565e2158586c3ce634a234c3b5e63a33a44d (identical)
+$ git diff --name-only 91bd7d8..23f82b9
+docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `8b9bafa..23f82b9`.
+
+**Post-merge.** `.worktrees/d94-player-speaker` removed; branch `feature/d94-player-speaker` deleted;
+`.worktrees/chore-d94` (branch `chore/d94`) created; **cleanup-D94 opened** (D94 touches `src/` →
+full cleaner → auditor cleanup per D84-D1). D95 (lower degradation; dialogue on any action; V3 base
+pre-run) is next after cleanup-D94.
+
+---
+
