@@ -74,6 +74,7 @@ Back-link: [`../TECH_DEBT.md`](../TECH_DEBT.md) (live register).
 | TD-147 | `tools/prompt_manifest.py:1-19,139-145,650` | The module docstring's list of fingerprinted surfaces predates D72 (it does not mention the `behaviour_sha256` activation/S2/think-clock knobs or the Event/KRAW mock-context coverage), and `_signature_default`'s docstring says "keyword-only constructor default" although it reads any named parameter default | merged D72 diff (`f262671`, merge `1b5bbf9`); `nl -ba tools/prompt_manifest.py | sed -n '1,22p;139,145p;650p'` (D74-shifted from `'135,141p;601p'`; D80-shifted from `'1,22p;139,145p;636p'`); `git show 620fe18:tools/prompt_manifest.py | sed -n '1,20p'` | none (docstring wording only; a `tools/` edit is benchmark-neutral) | **done** — resolved by merged D82 (merge `c395239`, implementation `f2abae1`, audit Round 170 PASS at `7483a7c`): `tools/prompt_manifest.py` module docstring now documents the `behaviour_sha256` knobs and Event/KRAW mock contexts, `_signature_default` says named parameter default; manifest output byte-identical |
 | TD-157 | `src/socius_engine/orchestrator/validators.py:619-626` | D73 added an agent-specific `E_REF_UNKNOWN_AGENT` repair hint ("use the agent id (a:<key>), not the display name") with no test pinning the hint text | merged D73 diff (`7cce90d`, merge `2ebebc0`); `nl -ba src/socius_engine/orchestrator/validators.py | sed -n '616,630p'`; `rg -n 'not the display name' tests` found no hits before cleanup-D73 | none (missing test coverage for existing D73 behaviour) | **done** — added `tests/unit/test_d73_identity_naming.py::test_unknown_agent_repair_hint_keeps_id_as_identifier` in cleanup-D73; revert by deleting that test |
 | TD-158 | `tests/unit/test_d74_question_followthrough.py` | D74-D2 added two untested existing behaviours: the Event-node/caller-row merge that preserves visibility/owner metadata when a caller row overrides the summary, and the `_row_targets` `target`/`targets` fallbacks plus LOCATION-visibility eligibility | merged D74 diff (`6935980`, implementation `12e4358`); added tests `test_private_event_node_metadata_survives_caller_row_override`, `test_targets_sequence_and_single_target_alias_render`, `test_location_visibility_is_eligible_for_pytania` in cleanup-D74 | none (additive tests only) | **done** — added the three tests in cleanup-D74; revert by deleting them |
+| TD-160 | `src/socius_engine/graph/repository.py:230-260`, `src/socius_engine/orchestrator/context_builder.py:1069-1087,1129-1179` | D74-A9 #2: the prompt-path `recent_events` graph row had no `target_key`/`targets` metadata, so an unanswered question re-surfaced in `PYTANIA` only on the addressee's immediate next turn via the `AGENT_SPEECH` stimulus row; later turns depended on visible rows retaining target metadata | merged D74 diff (`6935980`), audit `docs/engineering/AUDIT_ANSWERS.md` A9 #2; `nl -ba src/socius_engine/graph/repository.py | sed -n '217,254p'`; `nl -ba src/socius_engine/orchestrator/context_builder.py | sed -n '868,886p'` (D76-shifted from `'799,817p'`; D80-shifted from `'835,853p'`) | low (prompt/read-path coverage; graph/read-path change needed) | **done** — resolved by merged D93 (`de03b2b`, audit Round D93-R2 PASS at `d195513`): `recent_events.cypher` now returns `targets` (PARTICIPATED_IN roles `listener`/`target`) plus `visibility`/`owner_id` (`src/socius_engine/graph/cypher/read/recent_events.cypher:1-12`), `GraphRepository.recent_events` normalises `targets`/`target`/`private` (`repository.py:230-260`), and `ContextBuilder._question_lines` builds `PYTANIA` from those graph rows on every turn (`context_builder.py:1129-1179`); pinned by `tests/unit/test_d93_speech_truth.py::test_pytania_from_graph_rows_witness_scope_and_private_hidden`, `::test_graph_only_recent_event_row_renders_directed_addressee_and_no_addressee_marker`, and `tests/unit/test_queries.py::test_recent_events_query_carries_listener_targets_and_visibility` |
 | TD-165 | `tests/unit/test_d75_ab_pacing.py` | D75's `_resolved_cognitive_budget` ignores invalid (bool/non-int) CLI request values and falls back to `settings.cognitive_budget` (then the Settings default), but only the negative-request branch had a test; the bool/non-int branch had none | merged D75 diff (`b538825`, implementation `7557b40`); `rg -n '_resolved_cognitive_budget' tests/unit/test_d75_ab_pacing.py` before cleanup-D75 covered only positive/zero/negative requests | none (missing test coverage for existing D75 behaviour) | **done** — added `test_resolved_cognitive_budget_ignores_non_int_request_and_falls_back` (parametrized `True`, `False`, `8.0`, `"8"`, `None`) in cleanup-D75; revert by deleting that test |
 | TD-169 | `benchmarks/harness/ab_external.py:554-565 (D79-shifted from :554-564)` | `_summary_result`'s docstring lists D70 V5 and D56-T3 additive fields but omits D75's `cognitive_budget` parameter and additive `activation_scheduler` summary block | merged D75 diff (`b538825`); `nl -ba benchmarks/harness/ab_external.py | sed -n '552,567p'` (D79-shifted from `'552,566p'`; D76-shifted from `'552,562p'`) | low (docstring only) | **done** — resolved by merged D82 (merge `c395239`, implementation `f2abae1`, audit Round 170 PASS at `7483a7c`): `benchmarks/harness/ab_external.py` `_summary_result` docstring adds the D75 `cognitive_budget` parameter and additive `activation_scheduler` block; docstring-only |
 | TD-171 | `benchmarks/harness/ab_external.py:608-625` | Ten post-wake ticks in the D75 recorded pair stayed below the cap (3–7 active) because of existing cooldown/transit/asleep state; the cap only bounds the upper end and is not a second scheduler (audit Round 140 A9 #3) | `benchmarks/results/external/ab-armB-d75/summary.json`; `docs/engineering/AUDIT_REPORT.md` A4/A9 | none (expected pacing behaviour) | **rejected** — expected deterministic pacing, not a defect; no cleanup edit |
@@ -2213,3 +2214,136 @@ worktree/loop:
 - **Shifted refs:** none (`src/` untouched).
 - No `src/`, test-other-than-D84, benchmark, dependency, thesis or DOCX change; D84 provides no
   new approval for any prior candidate.
+
+---
+
+## D91 review (cleanup of merged D91 — archived by cleanup-D93)
+
+Last review: **cleanup of merged D91** on `chore/d91` (post-merge cleanup after the Round D91-R1
+feature PASS at `bafa4d3`, merge `ec79cbd`; current `main` at gate HEAD `5a4fbae`, `git merge main`
+reported `Already up to date.`). The merged D91 diff (`ec79cbd^1..ec79cbd`, 46 files, +45,895/−649)
+is the engine-truth gate: deterministic S2 rotation over located agents
+(`orchestrator/tick_engine.py`, `orchestrator/synthesizer.py`), one `S2_SUMMARY_MAX_CHARS = 400`
+bound with an explicit `…` cut (`domain/prompts_pl.py` + synthesizer commit/observability), temporal
+`LOCATED_IN` history via a fresh-stay `CREATE` (`graph/cypher/write/T19_arrive.cypher`), and trust
+semantics — pinned S1 prompt clause, `T24_relation_note` acquaintance write
+(`domain/trust.py`, `domain/writes.py`, `graph/writer.py`, `orchestrator/gatekeeper.py`),
+repairable `E_DISTRUST` deal gate (`domain/errors.py`, `orchestrator/validators.py`,
+gatekeeper backstop), and `trusted_company` activation modulation + manifest knob
+(`graph/cypher/read/activation_signals.cypher`, `orchestrator/activation.py`,
+`orchestrator/tick_turns.py`, `tools/prompt_manifest.py`), plus additive S2 evidence rows in
+`benchmarks/harness/ab_external.py`, 15 test files, the D91 manifest/pair/mock-restamp artefacts,
+and `AUDIT_ANSWERS.md`/`AUDIT_REPORT.md`; no dependency/lockfile, migration, `world/`, `scenarios/`,
+`examples/`, thesis/DOCX or contract (`TASKS.md`/`BACKLOG.md`/`README.md`) change in the feature diff.
+
+Deterministic review in this chore worktree: `bash automation/workflow/gate-root.sh --status` ->
+`Gate: D91`, `Lifecycle: cleanup`, `Branch: chore/d91`, worktree matches, `Contains main: yes`,
+`Clean: yes`; `.venv/bin/ruff check .` -> `All checks passed!`; `.venv/bin/ruff format --check .` ->
+`335 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d91-mypy .venv/bin/mypy --strict
+src/socius_engine` -> `Success: no issues found in 116 source files`; `env -u LLM_API_KEY -u
+LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts=""
+-p no:cacheprovider` -> `2099 passed, 1 skipped in 21.86s` (the named loopback-bind skip); `make audit`
+-> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1615 path-like tokens checked in 33 docs; 26 allowlisted/historical`; both bench rows `stamped
+9fdd67a978c8a10f85fc4e6cbc45df5454712298; benchmark-neutral cleanup since (tests/imports/deletions)`; gate-status README block
+matches 127 closed gates); `bash automation/workflow/check-role-scope.sh cleaner main` -> `OK`;
+`git diff --check` clean. `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox
+blocks pypi, so they were not run; `rg`/AST inspection of every D91-added or changed symbol was used
+instead. All D91 production additions are live or test-pinned (`bound_s2_summary` /
+`S2_SUMMARY_MAX_CHARS` feed prompt, staging, commit and harness rows; `domain/trust.py` helpers feed
+gatekeeper and activation; `_active_knows_trust` feeds validator + gatekeeper; `_s2_located_agents`
+feeds the engine spawn; `_s2_committed_rows` feeds the harness summary; every new constant is
+referenced or test-pinned); no dead D91 imports, unused private helpers, stale D91-introduced
+comments or dead D91 tests were found. The approval-queue write is unavailable in this worktree
+(`test -w .runtime/approvals` -> not writable), so no ambiguous deletion/refactor was made; the D91
+judgement calls are recorded as `candidate` (TD-261/262/264) or `closed-by-note` (TD-263).
+
+Register work done in this review:
+
+- Closed **TD-249** (`T19_arrive` revisited-stay `valid_from_tick`) as **done** (D91-D4 replaced
+  `MERGE`/`ON MATCH` with close-open-stays + fresh `CREATE`; see the archived row and D91 tests),
+  removing it from the live table and moving it verbatim to
+  `docs/engineering/archive/TECH_DEBT-HISTORY.md` closed rows. Live table now has **169 `candidate`
+  rows** plus the four kept explanatory rows (TD-228 `closed-by-note`, TD-236/TD-238 `done`,
+  TD-253 `closed-by-note`) and new TD-263 `closed-by-note`; archive closed rows **84** (`76 done`,
+  `8 rejected`).
+- Registered D91-A8 handoff candidates: **TD-261** `System2Proposal.agent_id` optional
+  observability gap (harness `agent_id: null` on omitted field), **TD-262** `T9_idle` reflection-kind
+  ambiguity (S1 `WAIT` and S2 `reflect` share `kind='reflection'`), **TD-263**
+  `closed-by-note` D91-D6 budget-line reconciliation (fixed on main `38e0c17`), **TD-264** pair
+  trust-graph out-of-chain edge list captured only by post-run query. TD-261/262/264 are
+  `candidate` behaviour/harness changes for a future code gate or explicit architect approval.
+- Refreshed D91-shifted refs in active candidate rows (mechanical delta refresh; exact old -> new
+  recorded here): **TD-045** gatekeeper `:137,141,153-161` -> `:139,143,155-163`, `:521-528,541,556`
+  -> `:560-567,580,595`, `:130,134,146-154` -> `:132,136,148-156`, `:490-497,510,525` ->
+  `:529-536,549,564`; **TD-046** validators `:61-114,719-744` -> `:62-115,748-773`, `:82-87` ->
+  `:83-88`, gatekeeper `:115-122` -> `:117-124`, `:137-144` -> `:139-146`; **TD-057** validators
+  `:687-717` -> `:704-746`, `:680-710` -> `:697-739`, gatekeeper `:366-386` -> `:391-415`,
+  `:304-324` -> `:329-349`, test_d48 `:393-423` -> `:399-429`; **TD-062** writer `:808` -> `:837`,
+  sed `'801,811p'` -> `'830,840p'`; **TD-063** validators `:333-350,581-592` ->
+  `:350-367,598-609`, gatekeeper `:177-196` -> `:179-198` (both sed ranges likewise); **TD-064**
+  prompt_manifest `:74` -> `:75`, `:74,657,800` -> `:75,659,802`; **TD-065** ab_external
+  `:297-373` -> `:298-374`, `:343-356` -> `:344-357`, `:771-779,965-972` -> `:794-802,988-995`;
+  **TD-066** ab_external `:1442-1444` -> `:1457-1459` and use `:1780` -> `:1795`; **TD-068**
+  ab_external `:1950-1967` -> `:1965-1982`, docstring `:1958-1967` -> `:1973-1982`, call `:3054` ->
+  `:3069`; **TD-074** validators `:253-300` -> `:270-317`, evidence
+  `:253-300,351-384,776-785` -> `:270-317,368-401,805-814`, pointer/scan refs `:298-299` ->
+  `:315-316`, `:253-272` -> `:270-289`, `:256-257` -> `:273-274`, `:261-270,284-291` ->
+  `:278-287,301-308`, `:351-384` -> `:368-401`; **TD-075** writer `:281-296` -> `:282-297`, loop
+  `:288` -> `:289`, test_d48 `:498-499,517` -> `:504-505,523`; **TD-076** validators
+  `:304-311,426-432` -> `:321-328,443-449`, `:425-431,331` -> `:442-448,348`, `:566` -> `:583`;
+  **TD-077** validators `:261-270,284-291` -> `:278-287,301-308`, calls `:776,779` -> `:805,808`,
+  `:557-576` -> `:574-593`, `:351-384` -> `:368-401`; **TD-094** tick_engine `:123-128` ->
+  `:132-137`; **TD-095** activation `:154-180` -> `:157-183`, `_default_plan` `:230-237` ->
+  `:233-240`, sed `'154,180p;191,211p;225,245p'` -> `'157,183p;194,214p;228,248p'`; **TD-097**
+  ab_external `:900-915` -> `:923-938`; **TD-108** prompt_manifest `:73,87` -> `:74,88`;
+  **TD-129** validators sed `'203,242p'` -> `'204,259p'`; **TD-130** tick_engine `:395` -> `:404`;
+  **TD-133** tick_engine `:303-332` -> `:312-341`; **TD-139** gatekeeper `:177` -> `:179`, sed
+  `'175,181p'` -> `'177,183p'`; **TD-146** prompt_manifest `:213-244` -> `:214-246`, test
+  `:190-192,226-238` -> `:191-193,227-239`; **TD-152** prompts_pl `:25-28,67-70` ->
+  `:25-28,70-73`; **TD-154** gatekeeper `:402-405` -> `:441-444`, prompts_pl `:307-312` ->
+  `:323-328` (sed ranges likewise); **TD-161** prompts_pl `:279-297` -> `:295-313`; **TD-162**
+  prompts_pl `:15-19,42` -> `:15-19,42-45`; **TD-163** synthesizer `:556-558` -> `:594-596`;
+  **TD-167** ab_external `:1282,1981` -> `:1297,1996`; **TD-168** ab_external `:627-644` ->
+  `:650-667`; **TD-172** prompts_pl `:195-206` -> `:210-221`, synthesizer
+  `:528-531,556-558,574-589,629,677` -> `:565-568,594-596,612-627,667,715`, `_strip_agent_handle`
+  `:629` -> `:667`; **TD-173** synthesizer `:601-659,699-715` -> `:639-697,739-755`; **TD-176**
+  prompts_pl `:99-111,114-133` -> `:112-125,128-148`, `a:kael` example `:130` -> `:145`; **TD-177**
+  prompts_pl `:176-183` -> `:191-198`; **TD-179** ab_external `:534,695-696,789,3028` ->
+  `:557,718-719,812,3043`; **TD-180** ab_external `:387-458,729-731` -> `:388-459,752-754`;
+  **TD-181** ab_external `:978` -> `:533` (row builder moved into `_s2_committed_rows`), sed
+  `'971,983p'` -> `'522,541p'`; **TD-185** tick_engine `:661` -> `:670`; **TD-186** tick_engine
+  `:568-573,642-643` -> `:577-582,651-652`; **TD-187** errors `:189-199` -> `:191-201`; **TD-188**
+  writer `:200-214` -> `:201-215`; **TD-189** tick_engine `:218-240,334,357,581,593,628` ->
+  `:227-249,343,366,590,602,637`, stage comment `:218-225` -> `:227-234`; **TD-191** tick_engine
+  `:186` -> `:195`; **TD-196** prompts_pl `:136-138` -> `:151-153`; **TD-197** test
+  `:624` -> `:646`; **TD-216** synthesizer `:289-300` -> `:319-330`, `raw_kind` `:295` -> `:325`,
+  `evidence_keys` `:300` -> `:330`; **TD-217** synthesizer `:64-71,73-82,295` ->
+  `:64-71,73-82,325`, `_normalise_aliases` `:81-90` -> `:73-82`, `_kind_label` `:72-79` ->
+  `:64-71`; **TD-233** synthesizer `:662` -> `:700`; **TD-237** prompts_pl `:344-345` ->
+  `:360-361`; **TD-240** tick_engine `:190,633` -> `:199,642`, ab_external `:886` -> `:909` (sed
+  range likewise); **TD-251** tick_engine `:172-175,574-576` -> `:181-184,583-585`. TD-048 cited
+  only historical D45/D46 refs; no active current ref moved.
+- Moved the cleanup-D83 review block and the D84 architect-fold review block verbatim from the live
+  register to `docs/engineering/archive/TECH_DEBT-HISTORY.md` and appended this cleanup-D91 review
+  section.
+- No `src/`, test, tooling, benchmark, generated artefact, dependency, `TASKS.md`, `BACKLOG.md`,
+  `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner. Cleanup-D91
+  provides no new approval for any prior candidate.
+
+---
+
+## D93 review (cleanup of merged D93)
+
+Last review: **cleanup of merged D93** on `chore/d93` (post-merge cleanup after the Round D93-R2 feature PASS at `d195513`, merge `de03b2b`; current `main` at gate HEAD `bbd7aeb`, `git merge main` reported `Already up to date.`). The merged D93 diff (`de03b2b^1..de03b2b`, 76 files, +43,706/−1,008) is the speech-truth gate: addressee on the S1 prompt path with D74 `PYTANIA` from graph rows (`graph/cypher/read/recent_events.cypher`, `graph/repository.py`, `orchestrator/context_builder.py`), repairable `E_TARGET_LEFT` semantic refusal + commit-time `T26_speak_target_present` guard (`domain/errors.py`, `orchestrator/validators.py`, `graph/writer.py`), identity via `SPEAK_TO.introduces_as` + per-observer `CALLS` claims (`domain/actions.py`, `graph/cypher/write/T25_introduce.cypher`, `orchestrator/gatekeeper.py`), observer-scoped names/`nieznajomy` + world-wide name-directory redaction (`context_builder._observer_name_map`/`_redactor`, `graph/repository.agent_names`, `orchestrator/turn.py`, `orchestrator/synthesizer.py`), name-free engine summaries/titles (`domain/prompts_pl.py`, `domain/day_clock.py`, `graph/writer.py`, `orchestrator/tick_prompts.py`, `orchestrator/tick_arrivals.py`), C15/INV-16 (`domain/invariants.py`, `graph/cypher/checks/C15_calls_integrity.cypher`), plus 28 test files, the D93 manifest/pair/mock-restamp artefacts (`benchmarks/results/**`) and `AUDIT_ANSWERS.md`/`AUDIT_REPORT.md`; no dependency/lockfile, migration, `world/`, `scenarios/`, `examples/`, thesis/DOCX, `benchmarks/harness/` or contract (`TASKS.md`/`BACKLOG.md`/`README.md`) change in the feature diff.
+
+Deterministic review in this chore worktree: `bash automation/workflow/gate-root.sh --status` -> `Gate: D93`, `Lifecycle: cleanup`, `Branch: chore/d93`, worktree matches, `Contains main: yes`, `Clean: yes`; `.venv/bin/ruff check .` -> `All checks passed!`; `.venv/bin/ruff format --check .` -> `339 files already formatted`; `MYPY_CACHE_DIR=/tmp/chore-d93-mypy .venv/bin/mypy --strict src/socius_engine` -> `Success: no issues found in 116 source files`; `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` -> `2133 passed, 1 skipped in 18.29s` (the named loopback-bind skip); `make audit` -> `audit: 0 fail, 0 warn, 12 info` (dead-ref `1667 path-like tokens checked in 33 docs; 26 allowlisted/historical`; both bench rows `stamped e76348461f19985268d9a00d43cacd1db78b6339; benchmark-neutral cleanup since (tests/imports/deletions)`; gate-status README block matches 131 closed gates); `bash automation/workflow/check-role-scope.sh cleaner main` -> `OK`; `git diff --check` clean. `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks pypi, so they were not run; `rg`/AST inspection of every D93-added or changed symbol was used instead. All D93 production additions are live or test-pinned (`T26`/`T25`/`C15` wired through `read_query`/`write_query` and `TEMPLATE_BY_KIND`; `REPAIR_HINTS`/`TARGET_LEFT_REPAIR_HINT` feed validator + tests; `PLACEHOLDER_UNKNOWN_AGENT`/`_MISSING_AGENT_NAME` feed the observer map and `_agent_ref`; `GraphRepository.agent_names` feeds `turn.py`/`synthesizer.py`; `_observer_name_map`/`_redactor`/`_normalise_agent_key`/`_directory_names` feed every render site; every new constant is referenced or test-pinned). No dead D93 imports, unused private helper or dead D93 test was found; the D93 judgement calls are recorded as `candidate` (TD-278..TD-286). The approval-queue write is unavailable in this worktree (`test -w .runtime/approvals` -> not writable; request -> `EPERM: operation not permitted, open '/Users/marcinnisio/Repos/socius-engine/.runtime/approvals/D93.jsonl'`), so no ambiguous deletion/refactor was made.
+
+Register work done in this review:
+
+- Closed **TD-160** (`recent_events` graph row lacked `targets`/`target_key`, so later-turn `PYTANIA` depended on the immediate `AGENT_SPEECH` stimulus row) as **done** (D93-D2 added `targets`/`visibility`/`owner_id` to `recent_events.cypher`, normalises them in `GraphRepository.recent_events`, and builds `PYTANIA` from graph rows on every turn; pinned by `tests/unit/test_d93_speech_truth.py::test_pytania_from_graph_rows_witness_scope_and_private_hidden`, `::test_graph_only_recent_event_row_renders_directed_addressee_and_no_addressee_marker`, `tests/unit/test_queries.py::test_recent_events_query_carries_listener_targets_and_visibility`), removed from the live table and moved to `docs/engineering/archive/TECH_DEBT-HISTORY.md` closed rows in ID order. Live table keeps only open rows plus the kept explanatory rows: **195 rows** = 190 `candidate` + 3 `closed-by-note` (TD-228, TD-253, TD-263) + 2 `done` (TD-236, TD-238); archive closed rows **85** (`77 done`, `8 rejected`).
+- Registered D93 cleanup candidates (all `candidate`, not changed; approval-queue write denied): **TD-278** `DEFAULT_TASK_TITLE` dead public constant, **TD-279** unused `gatekeeper._display_name(..., fallback=)` keyword, **TD-280** write-only `FixtureRefs.agent_names` + stale docstring, **TD-281** unconsumed `arrivals.cypher` `agent_name` projection and stale query pin, **TD-282** stale harness `dialogue_sample` `recent_events_targets` metadata, **TD-283** unreachable `a:` fallback in `_redactor`, **TD-284** `_normalise_agent_key`/`_strip_agent_handle` duplication, **TD-285** stale `test_d22_..._schema_is_unchanged` name/comment, **TD-286** stale writer-fallback test name/`agent_name` payload keys.
+- Updated D93-affected candidate evidence: **TD-149** (talk title now name-free; residual visit-title unnamed-ref fallback + condition DSL), **TD-156** (D93 made the `agent_name` pin stale; cross-ref TD-281), **TD-159** (D93-D2 made graph Event rows exact; residual host/observation `AGENT_SPEECH` rows in `turn.py:185-195`), **TD-176** (`a:kael` example renamed `a:agent_0001`), **TD-218** (observer-scoped agent label in the condition agent slot; item/location keys still raw), **TD-221** (display_names now Location/Item only; `_normalise_agent_key` added), **TD-057** (stale gatekeeper evidence ref corrected).
+- Moved the appended live-run rows **TD-265..TD-277** (registered by the architect in `6d79c33` after the D91 review block) into the live table and refreshed D93-shifted refs there (TD-266/267/269/270/274/276).
+- Refreshed D93-shifted refs in active candidate rows (mechanical delta refresh from `de03b2b^1..de03b2b`; exact old -> new recorded here): **TD-045** gatekeeper `:139,143,155-163` -> `:138,142,154-162` (path), `:560-567,580,595` -> `:544-551,564,579`; **TD-046** validators `:62-115,748-773` -> `:64-117,774-799`, `:83-88` -> `:85-90`, gatekeeper `:117-124` -> `:116-123`; **TD-057** validators `:704-746` -> `:730-772`, `:697-739` -> `:723-765`, gatekeeper `:391-415` -> `:381-405` (evidence `:329-349` already stale, corrected manually); **TD-059** tick_arrivals `:177-184` -> `:171-178`; **TD-060** tick_arrivals `:177-184` -> `:171-178` + sed `'177,184p'` -> `'171,178p'`; **TD-062** tick_arrivals `:140-151` -> `:134-145` + sed `'138,153p'` -> `'132,147p'`, writer `:837` -> `:870` + sed `'830,840p'` -> `'863,873p'`; **TD-063** validators `:350-367,598-609` -> `:356-373,604-615`, gatekeeper `:179-198` -> `:178,196` (both sed ranges likewise); **TD-064** context_builder `:69` -> `:71`, `:69,168-171` -> `:71,174-177`, `:31` -> `:33`; **TD-073** conditions `:202` -> `:207`, `:169-202` -> `:174-207`; **TD-074** validators `:270-317` -> `:272-323`, `:270-317,368-401,805-814` -> `:272-323,374-407,831-840`, `:315-316` -> `:319-322`, `:270-289` -> `:272-293`, `:273-274` -> `:275-276`, `:278-287,301-308` -> `:280-291,305-312`, `:368-401` -> `:374-407`; **TD-075** test_d51_improv_conditions `:456,490` -> `:455,489`, writer `:282-297` -> `:310-325`, `:289` -> `:317`; **TD-076** validators `:321-328,443-449` -> `:327-334,449-455`, `:583` -> `:589`, `:442-448` -> `:448-454`, `:348` -> `:354`; test_d52_affordances_intent `:638` -> `:657`; turn `:763-767` -> `:772-776`, `:764-766` -> `:773-775`; **TD-077** validators `:278-287,301-308` -> `:280-291,305-312`, `:805,808` -> `:831,834`, `:574-593` -> `:580-599`, `:368-401` -> `:374-407`; **TD-078** actions `:136,152-159` -> `:146,162-169`, `:145-150` -> `:155-160`, `:128-160` -> `:138-170`, `:168-169` -> `:178-179`; **TD-079** turn `:363-477` -> `:372-486`, `:403-404` -> `:412-413`, `:462-463` -> `:471-472`, `:889-1034` -> `:898-1043`; **TD-108** context_builder `:214-220` -> `:224-230`; **TD-129** validators sed `'204,259p'` -> `'206,261p'`; **TD-139** gatekeeper `:179` -> `:178` + sed `'177,183p'` -> `'176,182p'`; **TD-153** context_builder `:286` -> `:303` + sed `'274,293p;977,1016p'` -> `'291,312p;1181,1226p'`; **TD-154** gatekeeper `:441-444` -> `:426-428` + sed `'439,446p'` -> `'426,445p'` (manual), prompts_pl `:323-328` -> `:330-335` + sed `'323,329p'` -> `'330,336p'`, actions `:104` -> `:114` + sed `'101,106p'` -> `'111,116p'`; **TD-155** test_d73 `:400-408` -> `:422-430` + sed `'202,228p;400,408p'` -> `'223,249p;422,430p'`; **TD-156** test_d73 `:343-351` -> `:365-373`; **TD-159** context_builder `:938` -> `:1141` + sed `'936,940p'` -> `'1139,1143p'`; **TD-160** (closed) context_builder `:868-886` -> `:1069-1087`, repository sed `'217,254p'` -> `'230,254p'`; **TD-161** prompts_pl `:295-313` -> `:301-319`; **TD-163** context_builder `:862-865` -> `:1063-1066`, synthesizer `:594-596` -> `:600-602`; **TD-164** context_builder `:934-963` -> `:1137-1166` + sed `'926,975p'` -> `'1129,1179p'`, `:955` -> `:1158`, `:963` -> `:1166`; **TD-172** context_builder `:506-514` -> `:668-679`, prompts_pl `:210-221` -> `:214-225`, synthesizer `:565-568,594-596,612-627,667,715` -> `:571-574,600-602,618-633,673,721`, test_d76_s2_contract `:362-377` -> `:370-385`; **TD-173** synthesizer `:639-697,739-755` -> `:645-703,745-761`; **TD-176** context_builder `:1018-1066` -> `:1228-1276`, prompts_pl `:112-125,128-148` -> `:116-129,132-152`, example `:145` -> `:149` (manual); **TD-177** context_builder `:85,88` -> `:87,94`, prompts_pl `:191-198` -> `:195-202`; **TD-183** turn `:776-780` -> `:785-789` + sed `'212,226p;774,782p'` -> `'221,235p;783,791p'`, `:212-226` -> `:221-235`; **TD-184** turn `:382` -> `:391`, `:897` -> `:906`; **TD-187** errors `:191-201` -> `:205-215`; **TD-188** writer `:201-215` -> `:202-216` + sed `'198,217p'` -> `'199,218p'`; **TD-192** context_builder `:977-1016` -> `:1181-1226`; **TD-196** prompts_pl `:151-153` -> `:155-157`; **TD-197** test_prompt_manifest `:646` -> `:648`; **TD-216** synthesizer `:319-330` -> `:325-336` + sed `'317,337p'` -> `'323,343p'`, `:325` -> `:331`, `:330` -> `:336`; **TD-217** synthesizer `:64-71,73-82,325` -> `:64-71,73-82,331` + sed `'64,82p;319,337p'` -> `'64,82p;325,343p'`; **TD-218** context_builder `:841-858` -> `:1033-1059`, conditions `:89-97` -> `:89-102` (manual); **TD-221** context_builder `:189-200,663-678` -> manual `:208-217,527-533,667-679,828-852,1063-1066`; **TD-223** test_d64_properties_orchestrator `:38,772-815` -> `:38,783-826`; **TD-233** synthesizer `:700` -> `:706`; **TD-235** context_builder `:340-393` -> `:361-414`; **TD-237** prompts_pl `:360-361` -> `:365-366`; **TD-261** synthesizer `:389,715` -> `:395,721`; **TD-262** writer `:43-44` -> `:44-45`; **TD-267** validators `:240-253,704-730` -> `:242-255,730-756`, gatekeeper `:403-406` -> `:393-396`; **TD-269** synthesizer `:744` -> `:750`; **TD-270** gatekeeper `:254-276` -> `:248-278`; **TD-274** context_builder `:136-146` -> `:142-152`, prompts_pl `:43-47` -> `:43-50` (manual); **TD-276** synthesizer `:392,505-508` -> `:398,511-514`. Pre-D93 refs already beyond the old file length (e.g. TD-059/TD-060/TD-079 pre-D63 `tick_engine`/`turn` numbers) were left untouched as pre-existing stale refs; TD-149 `:351,357` maps to itself (talk line content changed, visit line unchanged).
+- Moved the cleanup-D91 review block verbatim from the live register to `docs/engineering/archive/TECH_DEBT-HISTORY.md` and appended this cleanup-D93 review section.
+- No `src/`, test, tooling, benchmark, generated artefact, dependency, contract (`TASKS.md`, `BACKLOG.md`), `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change was made by the cleaner, and no source deletion/refactor. Cleanup-D93 provides no new approval for any prior candidate.
