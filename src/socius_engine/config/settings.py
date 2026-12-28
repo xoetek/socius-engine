@@ -5,10 +5,11 @@ Values come from the environment / ``.env``; see ``.env.example`` for the full s
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.fields import FieldInfo
 from pydantic_settings import (
     BaseSettings,
@@ -18,17 +19,29 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
-from ..domain.day_clock import validate_ticks_per_day
+from ..domain.day_clock import (
+    NIGHT_END_HOUR,
+    NIGHT_START_HOUR,
+    validate_days_per_year,
+    validate_night_window,
+    validate_ticks_per_day,
+)
 
 __all__ = ["Settings", "get_settings"]
 
+# D96: consolidated from the D57 ``ticks_per_day`` duplication into one int env/.env decoder for
+# all integer clock settings (TD-105).
+_INT_ENV_FIELDS = frozenset(
+    {"ticks_per_day", "days_per_year", "night_start_hour", "night_end_hour"}
+)
 
-def _decode_ticks_per_day_env(value: object) -> object:
-    """Decode an env/``.env`` string for ``ticks_per_day`` before validation.
+
+def _decode_int_env(value: object) -> object:
+    """Decode an env/``.env`` string for an integer clock field before validation.
 
     Only environment text is decoded: init kwargs keep their raw type so the shared
-    validator refuses e.g. a programmatic ``"20"``. Non-numeric text is returned as-is so
-    ``validate_ticks_per_day`` raises its clear non-int error.
+    validators refuse e.g. a programmatic ``"20"``. Non-numeric text is returned as-is so
+    the validator raises its clear non-int error.
     """
     if isinstance(value, str):
         try:
@@ -38,8 +51,8 @@ def _decode_ticks_per_day_env(value: object) -> object:
     return value
 
 
-class _TicksPerDayEnvSource(EnvSettingsSource):
-    """Env source that decodes ``TICKS_PER_DAY`` to ``int`` before validation (D57-D1).
+class _IntEnvSource(EnvSettingsSource):
+    """Env source that decodes integer clock fields to ``int`` before validation.
 
     Built from the source pydantic-settings configured, so per-call overrides
     (``_env_prefix``, ``_case_sensitive``, ...) keep their meaning.
@@ -62,13 +75,13 @@ class _TicksPerDayEnvSource(EnvSettingsSource):
     def prepare_field_value(
         self, field_name: str, field: FieldInfo, value: Any, value_is_complex: bool
     ) -> Any:
-        if field_name == "ticks_per_day":
-            value = _decode_ticks_per_day_env(value)
+        if field_name in _INT_ENV_FIELDS:
+            value = _decode_int_env(value)
         return super().prepare_field_value(field_name, field, value, value_is_complex)
 
 
-class _TicksPerDayDotEnvSource(DotEnvSettingsSource):
-    """``.env`` source that decodes ``TICKS_PER_DAY`` to ``int`` before validation (D57-D1).
+class _IntDotEnvSource(DotEnvSettingsSource):
+    """``.env`` source that decodes integer clock fields to ``int`` before validation.
 
     Built from the source pydantic-settings configured, so ``Settings(_env_file=None)`` and
     ``Settings(_env_file=path)`` keep pointing at the intended file.
@@ -95,8 +108,8 @@ class _TicksPerDayDotEnvSource(DotEnvSettingsSource):
     def prepare_field_value(
         self, field_name: str, field: FieldInfo, value: Any, value_is_complex: bool
     ) -> Any:
-        if field_name == "ticks_per_day":
-            value = _decode_ticks_per_day_env(value)
+        if field_name in _INT_ENV_FIELDS:
+            value = _decode_int_env(value)
         return super().prepare_field_value(field_name, field, value, value_is_complex)
 
 
@@ -176,6 +189,27 @@ class Settings(BaseSettings):
     def _validate_ticks_per_day(cls, value: object) -> int:
         return validate_ticks_per_day(value)
 
+    # D96: logical calendar (default 20 days/year -> 1 year = 400 ticks at 20 ticks/day) and
+    # day/night window [start, end) in clock hours, validated by the single shared contracts.
+    days_per_year: int = 20
+    night_start_hour: int = 21
+    night_end_hour: int = 5
+
+    @field_validator("days_per_year", mode="before")
+    @classmethod
+    def _validate_days_per_year(cls, value: object) -> int:
+        return validate_days_per_year(value)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _validate_night_window_fields(cls, data: object) -> object:
+        if isinstance(data, Mapping):
+            resolved = dict(data)
+            start = resolved.get("night_start_hour", NIGHT_START_HOUR)
+            end = resolved.get("night_end_hour", NIGHT_END_HOUR)
+            validate_night_window(start, end)
+        return data
+
     # Runtime
     trace_dir: str = "traces/"
     run_seed: int = 42
@@ -193,12 +227,12 @@ class Settings(BaseSettings):
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         """Keep precedence (init > env > .env > secrets) with int-decoding env sources."""
         env_source: PydanticBaseSettingsSource = (
-            _TicksPerDayEnvSource(env_settings)
+            _IntEnvSource(env_settings)
             if isinstance(env_settings, EnvSettingsSource)
             else env_settings
         )
         dotenv_source: PydanticBaseSettingsSource = (
-            _TicksPerDayDotEnvSource(dotenv_settings)
+            _IntDotEnvSource(dotenv_settings)
             if isinstance(dotenv_settings, DotEnvSettingsSource)
             else dotenv_settings
         )

@@ -658,3 +658,23 @@ def test_every_rendered_line_prefix_is_allowlisted():
     for header in ("SIM", "DZIEN", "ZADANIA", "RELACJE", "PRAWDA", "PRZEKONANIA", "ZDARZENIA"):
         assert header in prefixes
     assert "DALSZE" in prefixes and "KRAWEDZIE" in prefixes
+
+
+def test_d96_day_header_stays_day_and_phase_only():
+    from socius_engine.api import ClockConfig, clock_for
+
+    tick = 80  # year 2, day 5, spring, morning at 20 ticks/day and days_per_year=4
+    view = clock_for(tick, ClockConfig(ticks_per_day=20, days_per_year=4))
+    assert (view.day, view.year, view.day_of_year, view.season, view.phase) == (
+        5,
+        2,
+        1,
+        "wiosna",
+        "rano",
+    )
+    ctx = _graph(n_nodes=0).model_copy(update={"tick": tick})
+    built = ContextBuilder(budget_tokens=1200).build(ctx, agent_key="kael")
+    lines = built.text.splitlines()
+    assert lines[1] == "DZIEN 5 | faza=rano"
+    assert "wiosna" not in built.text
+    assert "rok" not in built.text.lower()

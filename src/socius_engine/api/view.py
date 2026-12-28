@@ -17,7 +17,8 @@ Semantics (documented in ``docs/engineering/API.md``):
 * the row key is ``TickReport.trace_id`` (``"<session>:tick:<n>"``);
 * a reader over a rewrite (``rewind`` unlinks and recreates the trace) notices the inode change,
   re-opens the stream and keeps reading by cursor;
-* ``world_state()`` is the latest visible snapshot (``tick``, ``graph_version``) from the trace.
+* ``world_state()`` is the latest visible snapshot (``tick``, ``graph_version``) from the trace,
+  plus the read-only D96 clock-view fields derived from the last tick + clock config.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from pathlib import Path
 from typing import IO
 
 from ..domain import TickReport
+from ..domain.day_clock import ClockConfig, clock_for
 
 __all__ = [
     "TraceCursor",
@@ -77,12 +79,20 @@ class TraceViewPage:
 
 @dataclass(frozen=True)
 class WorldStateSnapshot:
-    """Snapshot read from the trace: latest visible tick and graph version."""
+    """Snapshot read from the trace: latest visible tick, graph version and D96 clock view."""
 
     tick: int
     graph_version: int
     session_id: str | None = None
     trace_id: str | None = None
+    day: int = 1
+    year: int = 1
+    day_of_year: int = 1
+    season: str = "wiosna"
+    holiday: str | None = None
+    phase: str = "rano"
+    hour_of_day: int = 0
+    is_night: bool = False
 
 
 def _coerce_cursor(cursor: TraceCursor | tuple[str, int]) -> TraceCursor:
@@ -152,9 +162,16 @@ def iter_trace_reports(
 class TraceView:
     """Public read-only, cursor-based view over one session trace JSONL file."""
 
-    def __init__(self, path: Path | str, *, session_id: str | None = None) -> None:
+    def __init__(
+        self,
+        path: Path | str,
+        *,
+        session_id: str | None = None,
+        clock_config: ClockConfig | None = None,
+    ) -> None:
         self._path = Path(path)
         self._session_id = session_id
+        self._clock_config = clock_config
         self._handle: IO[str] | None = None
         self._identity: tuple[int, int] | None = None
         self._inode: int | None = None
@@ -297,11 +314,25 @@ class TraceView:
             if last.graph_version_after is not None
             else last.graph_version_before
         )
+        config = (
+            self._clock_config
+            if self._clock_config is not None
+            else ClockConfig(ticks_per_day=last.ticks_per_day)
+        )
+        clock = clock_for(last.tick_id, config)
         return WorldStateSnapshot(
             tick=last.tick_id,
             graph_version=int(graph_version),
             session_id=last.session_id,
             trace_id=last.trace_id,
+            day=clock.day,
+            year=clock.year,
+            day_of_year=clock.day_of_year,
+            season=clock.season,
+            holiday=clock.holiday,
+            phase=clock.phase,
+            hour_of_day=clock.hour_of_day,
+            is_night=clock.is_night,
         )
 
     def close(self) -> None:

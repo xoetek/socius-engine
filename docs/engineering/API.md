@@ -27,8 +27,10 @@ asyncio.run(main())
 ```
 
 `create_engine` accepts a `Settings`, a `WorldFixture`/mapping/JSON path/scenario, an adapter
-instance/spec, an inference override, batching, optional System 2 settings and an optional
-`ticks_per_day` day-clock override (default: `Settings.ticks_per_day = 20`). `SociusEngine`
+instance/spec, an inference override, batching, optional System 2 settings and optional clock
+overrides: `ticks_per_day` (default: `Settings.ticks_per_day = 20`) plus the D96
+`days_per_year`, `night_start_hour` and `night_end_hour` (defaults `20`, `21`, `5`; all validated
+before wiring). `SociusEngine`
 exposes `run_tick`/`run`, `reports` (`TickReport`), `commands` (`DispatchCommand`) and
 `world_commands` (the `WorldCommand`s actually passed to the adapter's `apply_actions`). The
 documented reference host loop is `run_reference_host_loop(ticks=...)`; it drives the same ticks
@@ -293,6 +295,76 @@ the tick (`day = tick // ticks_per_day + 1`) and the phase length is `ticks_per_
 horizon/contract hint, ambient cadence and deterministic digests byte-identical. `TickReport`
 carries the clock as an additive digest-excluded observability field, and a saved session's
 `profile.ticks_per_day` makes `rewind` refuse a bundle from a different clock before any reset.
+D96 extends this same clock surface with `days_per_year` and the day/night window plus a
+read-only derived clock view; see the D96 section below.
+
+## Calendar, clock and day/night cycle (D96)
+
+D96 adds a pure logical calendar on top of the D57 day length: a year of `days_per_year` days
+(four equal seasons, spring first), an hour-of-day and night-window derivation, and deterministic
+holidays/life stages. Everything is a pure function of the absolute tick plus explicit config
+data — no wall clock, no I/O — and is exported from `socius_engine.api`.
+
+Constants (`domain/day_clock.py`): `DAYS_PER_YEAR = 20`, `MIN_DAYS_PER_YEAR = 4`,
+`MAX_DAYS_PER_YEAR = 400`, `SEASONS = ("wiosna", "lato", "jesien", "zima")`,
+`NIGHT_START_HOUR = 21`, `NIGHT_END_HOUR = 5`, `HOLIDAYS = {"boze_narodzenie": (0, 1)}` (day
+offsets counted back from the last day of the year) and `ADULT_AGE_YEARS = 16` /
+`ELDER_AGE_YEARS = 55`.
+
+Validators and helpers (keyword-only config arguments with defaults, so the defaults preserve
+pre-D96 behaviour):
+
+- `validate_days_per_year(value)` — fail-closed `int` in `4..400`, divisible by 4 (four equal
+  seasons); rejects bools/non-ints.
+- `validate_night_window(start, end)` — both endpoints `int` hours in `0..23`, `start != end`
+  (the window may wrap midnight); returns `(start, end)`.
+- `year_for(tick, *, ticks_per_day=20, days_per_year=20)` — 1-based calendar year
+  (`(day - 1) // days_per_year + 1`; default year 1 covers ticks 0..399).
+- `day_of_year(tick, *, ticks_per_day=20, days_per_year=20)` — 1-based day of the year
+  (`1..days_per_year`; tick 400 is day 21, so `day_of_year == 1` in year 2).
+- `season_for(tick, *, ticks_per_day=20, days_per_year=20)` — season name from the four equal
+  quarters (default: days 1-5 `wiosna`, 6-10 `lato`, 11-15 `jesien`, 16-20 `zima`).
+- `hour_of_day(tick, *, ticks_per_day=20)` — clock hour `0..23` via
+  `(tick % ticks_per_day) * 24 // ticks_per_day` (floors to whole hours). A full `0..23` range is
+  reachable at `ticks_per_day=240`; at the default 20 it yields `0..4`, `6..10`, `12..16`,
+  `18..22` (tick offsets 0-4, 5-9, 10-14, 15-19) and never crashes at short day lengths.
+- `is_night(tick, *, ticks_per_day=20, night_start_hour=21, night_end_hour=5)` — true when the
+  derived hour falls in the half-open window `[start, end)` wrapping midnight. At the default
+  20-tick day and 21→5 window, hours 0-4 are night, so ticks 0-4 of each day are night and
+  ticks 5-19 are day.
+- `holiday_for(tick, *, ticks_per_day=20, days_per_year=20)` — `"boze_narodzenie"` on the last
+  two days of the year (`day_of_year > days_per_year - 2`, i.e. default days 19 and 20 = ticks
+  360 and 380), otherwise `None`.
+- `age_days(birth_tick, tick, *, ticks_per_day=20)` — whole days elapsed (`(tick - birth_tick)
+  // ticks_per_day`); a `birth_tick` greater than `tick` raises.
+- `life_stage_for(age_days, *, days_per_year=20)` — `"child"` under `16 * days_per_year` days,
+  `"adult"` under `55 * days_per_year`, `"elder"` at or above it (default boundaries: 320 and
+  1100 days).
+
+Dataclasses and the clock view: `ClockConfig(ticks_per_day, days_per_year, night_start_hour,
+night_end_hour)` is a frozen, validated config record (defaults 20 / 20 / 21 / 5; construction
+runs the three validators). `ClockView(day, year, day_of_year, season, holiday, phase,
+hour_of_day, is_night)` is a frozen read-only view derived for one tick. `clock_for(tick,
+config=None)` returns the `ClockView` for `tick` under `config` (default `ClockConfig()`); it is
+the single derivation used by the tick engine and the trace read view.
+
+Settings, CLI and sessions: `Settings` gains `days_per_year=20`, `night_start_hour=21`,
+`night_end_hour=5` (env `DAYS_PER_YEAR` / `NIGHT_START_HOUR` / `NIGHT_END_HOUR`, decoded as int
+text from env/`.env` before the shared validators run). `create_engine(..., days_per_year=None,
+night_start_hour=None, night_end_hour=None)` overrides them (validated before wiring; `None`
+inherits settings), `socius run` accepts `--days-per-year` / `--night-start-hour` /
+`--night-end-hour`, and a saved session profile pins all three alongside `ticks_per_day` so
+`rewind` refuses a mismatching bundle before any reset. `SociusEngine` exposes `clock_config`,
+`days_per_year`, `night_start_hour` and `night_end_hour` properties.
+
+Reports and read views: `TickReport` and `WorldStateSnapshot` each carry the same eight additive
+clock fields — `day`, `year`, `day_of_year`, `season`, `holiday`, `phase`, `hour_of_day`,
+`is_night` — with legacy-safe defaults. They are observability only and excluded from
+`TickReport.deterministic_digest()`, so the digest is unchanged by the clock view; the tick
+engine populates them from `clock_for`. No prompt text changed (the rendered `DZIEN` line stays
+day + phase only). `TraceView(path, session_id=None, clock_config=None)` uses the explicit
+`clock_config` when given and otherwise derives `ClockConfig(ticks_per_day=last.ticks_per_day)`
+for `world_state()`.
 
 ## Multi-client frontends: fan-out, ingress, sessions and bindings (D58)
 
@@ -377,7 +449,10 @@ private-visibility layer; D59 owns private visibility):
   from the cursor by `tick_id`.
 - `view.world_state() -> WorldStateSnapshot` reads the latest visible snapshot (`tick`,
   `graph_version`, `session_id`, `trace_id`) from the trace; an empty/unwritten trace reports
-  `tick = -1`, `graph_version = 0`.
+  `tick = -1`, `graph_version = 0`. The snapshot also carries the eight D96 clock fields (`day`,
+  `year`, `day_of_year`, `season`, `holiday`, `phase`, `hour_of_day`, `is_night`) derived by
+  `clock_for` from the optional `clock_config` parameter of `TraceView` (default:
+  `ClockConfig(ticks_per_day=last.ticks_per_day)`).
 
 `socius view` now streams instead of reading the whole file: `--from-tick N` shows ticks
 `tick_id >= N` (cursor read) and `--tick N` stops at the matching row. With `--from-tick`,

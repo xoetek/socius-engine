@@ -85,3 +85,29 @@ def test_architecture_view_lines_name_text_renderer_and_discarded_tui() -> None:
         assert "text trace renderer" in line
         assert "--tui" in line
         assert "accepted and discarded" in line
+
+
+def test_d96_clock_names_are_pinned_and_documented() -> None:
+    import socius_engine.api as api
+
+    expected = {
+        "clock_for",
+        "ClockConfig",
+        "ClockView",
+        "validate_days_per_year",
+        "validate_night_window",
+        "year_for",
+        "day_of_year",
+        "season_for",
+        "hour_of_day",
+        "is_night",
+        "holiday_for",
+        "age_days",
+        "life_stage_for",
+    }
+    assert expected <= set(api.__all__)
+    text = _read("docs/engineering/API.md")
+    missing = [
+        name for name in sorted(expected) if re.search(rf"\b{re.escape(name)}\b", text) is None
+    ]
+    assert missing == []

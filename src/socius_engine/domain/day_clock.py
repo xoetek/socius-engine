@@ -26,29 +26,51 @@ from .prompts_pl import (
 )
 
 __all__ = [
+    "ADULT_AGE_YEARS",
     "DAILY_ARCHETYPES",
+    "DAYS_PER_YEAR",
+    "ELDER_AGE_YEARS",
+    "HOLIDAYS",
+    "MAX_DAYS_PER_YEAR",
     "MAX_TICKS_PER_DAY",
+    "MIN_DAYS_PER_YEAR",
     "MIN_TICKS_PER_DAY",
+    "NIGHT_END_HOUR",
+    "NIGHT_START_HOUR",
     "PHASES",
     "PHASE_LENGTH",
+    "SEASONS",
     "NARRATOR_CREATED_BY",
     "NARRATOR_MAX_OPEN",
     "PLANNER_CREATED_BY",
     "PLANNER_MAX_OPEN",
     "PLANNER_PRIORITY",
     "TICKS_PER_DAY",
+    "ClockConfig",
+    "ClockView",
     "DailyPlan",
     "FixtureRefs",
+    "age_days",
+    "clock_for",
     "coerce_fixture_refs",
     "daily_task_key",
     "day_end_tick",
     "day_for",
+    "day_of_year",
+    "holiday_for",
+    "hour_of_day",
+    "is_night",
     "is_open_narrator_task",
     "is_open_planner_task",
+    "life_stage_for",
     "phase_for",
     "phase_window",
     "plan_daily_task",
+    "season_for",
+    "validate_days_per_year",
+    "validate_night_window",
     "validate_ticks_per_day",
+    "year_for",
 ]
 
 TICKS_PER_DAY = 20
@@ -58,6 +80,18 @@ PHASE_LENGTH = TICKS_PER_DAY // len(PHASES)
 # D57-D1: one validation contract for the configurable day clock (divisible by len(PHASES)).
 MIN_TICKS_PER_DAY = 4
 MAX_TICKS_PER_DAY = 240
+# D96: the logical calendar. A year is ``days_per_year`` days (default 20 -> 400 ticks at
+# 20 ticks/day); seasons are four equal quarters, spring first.
+DAYS_PER_YEAR = 20
+MIN_DAYS_PER_YEAR = 4
+MAX_DAYS_PER_YEAR = 400
+SEASONS = ("wiosna", "lato", "jesien", "zima")
+NIGHT_START_HOUR = 21
+NIGHT_END_HOUR = 5
+# ``(name, day offsets counted back from the last day of the year)``; 0 = last day.
+HOLIDAYS: dict[str, tuple[int, ...]] = {"boze_narodzenie": (0, 1)}
+ADULT_AGE_YEARS = 16
+ELDER_AGE_YEARS = 55
 DAILY_ARCHETYPES = ("talk", "visit", "free")
 PLANNER_CREATED_BY = "planner"
 PLANNER_PRIORITY = 5
@@ -99,6 +133,49 @@ def validate_ticks_per_day(value: object) -> int:
     return value
 
 
+def validate_days_per_year(value: object) -> int:
+    """Validate the configurable calendar year length (D96) and return it as ``int``.
+
+    Rejects bools, non-ints, values outside ``[MIN_DAYS_PER_YEAR, MAX_DAYS_PER_YEAR]`` and
+    values not divisible by 4 so the four seasons are equal quarters.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"days_per_year must be an int, got {value!r}")
+    if value < MIN_DAYS_PER_YEAR or value > MAX_DAYS_PER_YEAR:
+        raise ValueError(
+            f"days_per_year must be between {MIN_DAYS_PER_YEAR} and "
+            f"{MAX_DAYS_PER_YEAR}, got {value!r}"
+        )
+    if value % 4 != 0:
+        raise ValueError(
+            f"days_per_year must be divisible by 4 (four equal seasons), got {value!r}"
+        )
+    return value
+
+
+def _validate_hour(value: object, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{name} must be an int in 0..23, got {value!r}")
+    if value < 0 or value > 23:
+        raise ValueError(f"{name} must be between 0 and 23, got {value!r}")
+    return value
+
+
+def validate_night_window(start: object, end: object) -> tuple[int, int]:
+    """Validate the declared night window ``[start, end)`` (D96) and return ``(start, end)``.
+
+    Both endpoints are integer clock hours in ``0..23``; ``start != end`` (the window may wrap
+    midnight, e.g. the default 21 -> 5).
+    """
+    start_hour = _validate_hour(start, "night_start_hour")
+    end_hour = _validate_hour(end, "night_end_hour")
+    if start_hour == end_hour:
+        raise ValueError(
+            f"night window start and end hours must differ, got {start_hour!r} == {end_hour!r}"
+        )
+    return (start_hour, end_hour)
+
+
 def day_for(tick: int, *, ticks_per_day: int = TICKS_PER_DAY) -> int:
     """Return the 1-based day for an absolute tick.
 
@@ -107,6 +184,169 @@ def day_for(tick: int, *, ticks_per_day: int = TICKS_PER_DAY) -> int:
     t = _require_tick(tick)
     tpd = validate_ticks_per_day(ticks_per_day)
     return t // tpd + 1
+
+
+def year_for(
+    tick: int, *, ticks_per_day: int = TICKS_PER_DAY, days_per_year: int = DAYS_PER_YEAR
+) -> int:
+    """Return the 1-based calendar year for an absolute tick (D96)."""
+    t = _require_tick(tick)
+    tpd = validate_ticks_per_day(ticks_per_day)
+    dpy = validate_days_per_year(days_per_year)
+    day = t // tpd + 1
+    return (day - 1) // dpy + 1
+
+
+def day_of_year(
+    tick: int, *, ticks_per_day: int = TICKS_PER_DAY, days_per_year: int = DAYS_PER_YEAR
+) -> int:
+    """Return the 1-based day of the year (``1..days_per_year``) for an absolute tick (D96)."""
+    t = _require_tick(tick)
+    tpd = validate_ticks_per_day(ticks_per_day)
+    dpy = validate_days_per_year(days_per_year)
+    day = t // tpd + 1
+    return (day - 1) % dpy + 1
+
+
+def season_for(
+    tick: int, *, ticks_per_day: int = TICKS_PER_DAY, days_per_year: int = DAYS_PER_YEAR
+) -> str:
+    """Return the season name for an absolute tick (D96; four equal quarters, spring first)."""
+    doy = day_of_year(tick, ticks_per_day=ticks_per_day, days_per_year=days_per_year)
+    season_length = days_per_year // len(SEASONS)
+    return SEASONS[(doy - 1) // season_length]
+
+
+def hour_of_day(tick: int, *, ticks_per_day: int = TICKS_PER_DAY) -> int:
+    """Return the clock hour ``0..23`` derived from the tick (D96).
+
+    The formula is ``(tick % ticks_per_day) * 24 // ticks_per_day``. It floors to whole hours,
+    so a day with fewer than 24 ticks cannot represent every hour (at the default 20: 0..4, 6..10,
+    12..16, 18..22; at 4: 0, 6, 12, 18) — always a valid hour, never a crash.
+    """
+    t = _require_tick(tick)
+    tpd = validate_ticks_per_day(ticks_per_day)
+    return (t % tpd) * 24 // tpd
+
+
+def is_night(
+    tick: int,
+    *,
+    ticks_per_day: int = TICKS_PER_DAY,
+    night_start_hour: int = NIGHT_START_HOUR,
+    night_end_hour: int = NIGHT_END_HOUR,
+) -> bool:
+    """Return whether ``tick`` falls in the declared night window ``[start, end)`` (D96)."""
+    start, end = validate_night_window(night_start_hour, night_end_hour)
+    hour = hour_of_day(tick, ticks_per_day=ticks_per_day)
+    if start < end:
+        return start <= hour < end
+    return hour >= start or hour < end
+
+
+def holiday_for(
+    tick: int, *, ticks_per_day: int = TICKS_PER_DAY, days_per_year: int = DAYS_PER_YEAR
+) -> str | None:
+    """Return the deterministic holiday name for an absolute tick, or ``None`` (D96).
+
+    The default table marks ``boze_narodzenie`` on the last two days of the year
+    (``day_of_year > days_per_year - 2``).
+    """
+    doy = day_of_year(tick, ticks_per_day=ticks_per_day, days_per_year=days_per_year)
+    days_from_year_end = days_per_year - doy
+    for name, offsets in HOLIDAYS.items():
+        if days_from_year_end in offsets:
+            return name
+    return None
+
+
+def age_days(birth_tick: int, tick: int, *, ticks_per_day: int = TICKS_PER_DAY) -> int:
+    """Return an agent's age in whole days from ``birth_tick`` to ``tick`` (D96)."""
+    birth = _require_tick(birth_tick)
+    now = _require_tick(tick)
+    tpd = validate_ticks_per_day(ticks_per_day)
+    if birth > now:
+        raise ValueError(f"birth_tick {birth!r} must not be greater than tick {now!r}")
+    return (now - birth) // tpd
+
+
+def life_stage_for(age_days: int, *, days_per_year: int = DAYS_PER_YEAR) -> str:
+    """Return the life stage for an age in days: child / adult / elder (D96)."""
+    if isinstance(age_days, bool) or not isinstance(age_days, int):
+        raise ValueError(f"age_days must be an int, got {age_days!r}")
+    if age_days < 0:
+        raise ValueError(f"age_days must be non-negative, got {age_days!r}")
+    dpy = validate_days_per_year(days_per_year)
+    if age_days < ADULT_AGE_YEARS * dpy:
+        return "child"
+    if age_days < ELDER_AGE_YEARS * dpy:
+        return "adult"
+    return "elder"
+
+
+@dataclass(frozen=True)
+class ClockConfig:
+    """Validated logical clock configuration (D96); pure data, no wall clock."""
+
+    ticks_per_day: int = TICKS_PER_DAY
+    days_per_year: int = DAYS_PER_YEAR
+    night_start_hour: int = NIGHT_START_HOUR
+    night_end_hour: int = NIGHT_END_HOUR
+
+    def __post_init__(self) -> None:
+        validate_ticks_per_day(self.ticks_per_day)
+        validate_days_per_year(self.days_per_year)
+        validate_night_window(self.night_start_hour, self.night_end_hour)
+
+
+@dataclass(frozen=True)
+class ClockView:
+    """Read-only derived clock view for one absolute tick (D96)."""
+
+    day: int
+    year: int
+    day_of_year: int
+    season: str
+    holiday: str | None
+    phase: str
+    hour_of_day: int
+    is_night: bool
+
+
+def clock_for(tick: int, config: ClockConfig | None = None) -> ClockView:
+    """Derive the read-only :class:`ClockView` for ``tick`` under ``config`` (D96)."""
+    resolved = ClockConfig() if config is None else config
+    return ClockView(
+        day=day_for(tick, ticks_per_day=resolved.ticks_per_day),
+        year=year_for(
+            tick,
+            ticks_per_day=resolved.ticks_per_day,
+            days_per_year=resolved.days_per_year,
+        ),
+        day_of_year=day_of_year(
+            tick,
+            ticks_per_day=resolved.ticks_per_day,
+            days_per_year=resolved.days_per_year,
+        ),
+        season=season_for(
+            tick,
+            ticks_per_day=resolved.ticks_per_day,
+            days_per_year=resolved.days_per_year,
+        ),
+        holiday=holiday_for(
+            tick,
+            ticks_per_day=resolved.ticks_per_day,
+            days_per_year=resolved.days_per_year,
+        ),
+        phase=phase_for(tick, ticks_per_day=resolved.ticks_per_day),
+        hour_of_day=hour_of_day(tick, ticks_per_day=resolved.ticks_per_day),
+        is_night=is_night(
+            tick,
+            ticks_per_day=resolved.ticks_per_day,
+            night_start_hour=resolved.night_start_hour,
+            night_end_hour=resolved.night_end_hour,
+        ),
+    )
 
 
 def phase_for(tick: int, *, ticks_per_day: int = TICKS_PER_DAY) -> str:
