@@ -8,7 +8,7 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d94
 Branch: chore/d94
 Branch base: main @ 37d8a90 (`git merge main` -> Already up to date.)
-Cleanup commit: d503ad167c229229027d0af9a15c7adec9c5b517
+Cleanup commit: d503ad167c229229027d0af9a15c7adec9c5b517 (register/archive), ffe4d1f96847923084edd4dc3d18785a9339acb7 (Round R1 evidence corrections)
 Verdict: READY
 Benchmark: neutral — no re-stamp (docs/register/archive only)
 Waiver: none
@@ -139,7 +139,9 @@ Run in `.worktrees/chore-d94` (branch `chore/d94`, base `main` @ `37d8a90`; `git
 
 ## Handoff
 
-CLEANUP READY — commit `d503ad167c229229027d0af9a15c7adec9c5b517` (register/archive work; this
-`CLEANUP_ANSWERS.md` update is the follow-up commit on `chore/d94`). Auditor: audit against
+CLEANUP READY — commit `ffe4d1f96847923084edd4dc3d18785a9339acb7` (Round R1 remediation of the
+cleanup audit's three documentation/evidence findings, on top of register/archive commit
+`d503ad167c229229027d0af9a15c7adec9c5b517`; this `CLEANUP_ANSWERS.md` update is the follow-up commit
+on `chore/d94`). Auditor: audit against
 `TECH_DEBT.md` and this file. Architect: answer the TD-288..TD-295 candidates when the approval
 queue is writable; no `src/`/test change was made and no merge or push was performed by the cleaner.
