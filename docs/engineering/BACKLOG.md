@@ -326,6 +326,45 @@ non-`SPEAK_TO` action (often `PAY_GOLD`), fails all attempts with the same error
 `(nieznajomy)` rendering — undiagnosable today because the demo bridge records no rejection
 excerpts, TD-287). `E_STALE_SNAPSHOT` (6) and `E_REPEATED_DIALOGUE` (4–6) are the residual classes.
 
+**Owner suggestion 2026-12-28 — "maybe the non-dialogue actions should accept dialogue?" (architect
+evaluation: yes — this is the natural fix, and it is smaller than a repair rule because
+`AgentDecision.dialogue` already exists at the top level and the model is already using it).** The
+validator `AgentDecision._consistency` (`domain/decision.py:376-378`) rejects `decision.dialogue`
+unless the action is `SPEAK_TO`; the model keeps sending `dialogue` alongside `PAY_GOLD`/other
+actions because "say something **while** acting" is a natural intention. Instead of dropping the
+words, **make the utterance first-class on any action**:
+
+- **Schema**: relax `_consistency` — `AgentDecision.dialogue` (optional, 1..1200, the existing
+  field and the existing S1 schema slot) is allowed with **any** action; no new field on the
+  action models. `SPEAK_TO` keeps its required `action.dialogue` as the canonical speech (a
+  differing top-level `dialogue` is normalised/dropped in favour of `action.dialogue`, disclosed);
+  `tone`/`private`/`introduces_as` stay `SPEAK_TO`-only.
+- **Commit**: when a non-`SPEAK_TO` decision carries `dialogue`, the gatekeeper appends one
+  **`speak` write in the same turn commit** (the existing D91/D93 pattern — the same tuple that
+  already carries `introduce`/`relation_note`), reusing `T2_speak`: public Event
+  `e_<turn>:speak:<idx>`, actor + listener + co-located witnesses, `OCCURRED_AT`, deterministic
+  order, replay/digest unchanged when no `dialogue` is present. **Listener** = the action's own
+  target agent when it has one (`PAY_GOLD`, a GIVE-style `INTERACT_WITH` target), co-location
+  already enforced by the action; otherwise **no addressee** (broadcast to the room — the
+  `(do wszystkich)` form from D93). **Tone neutral, no `relation_note`** — the words are words;
+  trust stays with the action's own semantics (record this decision). **Public only** (private
+  speech stays `SPEAK_TO`/player `private=True`).
+- **Stimulus**: the appended speech event wakes its listener + co-located witnesses on the next
+  tick like any `SPEAK_TO` (the stimulus enqueue must see the turn's appended speech write, not
+  only a `SpeakTo` command — design point for the gate).
+- **Prompt/contract**: one short clause — "you may add an optional `dialogue` to any action; it is
+  spoken alongside the action; `SPEAK_TO` keeps its own dialogue and tone" — and the
+  `dialogue requires action SPEAK_TO` validator message disappears. Schema + prompt move →
+  `pair_required` (D95 already runs a pair).
+- **Baseline-fail tests**: `PAY_GOLD` + `dialogue` commits in one attempt as payment **and** a
+  dialogue Event (no `E_SCHEMA_TYPE`, no `WAIT` fallback); `MOVE_TO` + `dialogue` creates the move
+  events + a broadcast speech event; no `dialogue` → byte-identical digest as today; `SPEAK_TO`
+  unchanged; witness/listener edges match the `SPEAK_TO` rules; replay deterministic.
+- **Risk to watch in the pair**: the model may start attaching `dialogue` to most actions →
+  speech/stimulus volume up, tokens up; measure and disclose. This **replaces the "drop the stray
+  `dialogue`" repair rule** for this class (a repair fallback stays only for genuinely malformed
+  shapes, e.g. `tone` on a non-`SPEAK_TO` action).
+
 **Scope (regroup/split at promotion; the degradation repair is the core):**
 
 1. **Schema-repair rule for the `dialogue` + non-`SPEAK_TO` class (TD-266, headline).** Deterministic
