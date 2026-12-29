@@ -19693,3 +19693,317 @@ closed gates.
 
 ---
 
+---
+
+# D97 (active) — age, gender, life stages (Living world roadmap #2)
+
+**Purpose.** The Living world roadmap (owner decision 2026-12-27, "go with your gut" delegation;
+decisions recorded in `BACKLOG.md` § "Living world roadmap") now has a calendar (D96) but no
+people with ages: `AgentSeed` (`domain/ontology.py:118-133`) and `Agent`
+(`domain/models.py:75-86`) carry no `birth_tick` and no `gender`, the only `:Entity:Agent`
+creation path (`graph/seed.py:183-193` via `_agent_row` `:54-71`) writes neither, and the D96
+age helpers (`domain/day_clock.py:263 age_days`, `:273 life_stage_for`) have **no consumer** in
+`src/`. D97 gives agents a birth tick and a gender, derives age and life stage at tick `t`
+(never stored), renders them in the agent's own `AGENT` line and adds the derived hour +
+night cue to the day header (a declared **prompt change** → `pair_required` + a recorded pair),
+and makes night *felt* through a pure circadian energy rule (night is felt but not social).
+Fresh pre-D97 read-only survey in [`SRC_SURVEY.md`](../SRC_SURVEY.md) § "Latest survey —
+2026-12-29". **Touches `src/`, `world/` and `scenarios/` → full cleaner → auditor cleanup after
+merge.**
+
+**Decisions (architect, 2026-12-29 at promotion under the owner's standing delegation):**
+
+- **D97-D1 — boundary.** Writes: `src/socius_engine/domain/ontology.py` (`AgentSeed`),
+  `domain/models.py` (`Agent`), `domain/enums.py` (gender), `domain/day_clock.py` (only if a
+  helper needs a derived-years companion), `domain/character.py` (circadian rule),
+  `domain/prompts_pl.py` (`DAY_HEADER_TEMPLATE` + any new label constant),
+  `orchestrator/context_builder.py` (day header + `_agent_line`), `orchestrator/tick_world.py`
+  (pass the derived night flag into the character tick), `graph/seed.py` (`_agent_row` + the
+  `Agent` MERGE template), `graph/cypher/checks/*` (the consistency check of D97-D8),
+  `orchestrator/consistency.py` + `domain/invariants.py` (check registration),
+  `simulation/worldgen.py`, `world/demo_v1.json`, `scenarios/scale-20.json` (regenerated),
+  `docs/engineering/API.md` **only if** an exported symbol changes (not expected),
+  `tests/**`, `benchmarks/results/**` (mock re-stamp + the recorded pair artefacts),
+  `docs/engineering/AUDIT_ANSWERS.md`. `ImplementerWrite: benchmarks/results` (bench-stamp rule
+  — the diff adds executable `src/` lines). No `examples/**`, no `migrations/**`, no
+  `automation/**`/`.pi/**`/`tools/**`/`Makefile`, no `README.md`/`TASKS.md`/`BACKLOG.md`/
+  `TECH_DEBT.md`, no thesis/DOCX, no new dependency, no new setting.
+- **D97-D1 correction (2026-12-29, Round D97-R1 after a BLOCKED handoff).** D97-D1 named
+  `world/demo_v1.json` as a write, but the gate header carried only
+  `ImplementerWrite: benchmarks/results`, so the role sandbox denied the fixture edit and the
+  implementer filed the BLOCKED handoff (with the exact three-line patch and the resolved tick-0
+  stage table: Kael male 42 y adult, Barris male 31 y adult, Marta female 58 y elder — 2 adults,
+  1 elder, 0 children). The header now reads `ImplementerWrite: benchmarks/results,
+  world/demo_v1.json` (same precedent as D23); no scope was added — the contract already
+  authorized the file (D97-D2/D7 needs the props on every seeded agent).
+- **D97-D2 — fields, closed gender set, seed path.** Add `gender: Gender` and `birth_tick: int`
+  to **both** `AgentSeed` (`domain/ontology.py:118-133`) and `Agent` (`domain/models.py:75-86`)
+  (`extra="forbid"` on both — the schema change and the template change must land together).
+  `Gender` is a closed two-value enum (`female`, `male`) in `domain/enums.py` (reject any other
+  value at fixture validation). Persist `gender` and `birth_tick` as node props via
+  `_agent_row` (`graph/seed.py:54-71`) and the `_NODE_TEMPLATES["Agent"]` MERGE
+  (`graph/seed.py:183-193`) — no migration (migrations are index/constraint/backfill only).
+- **D97-D3 — `birth_tick` semantics (reconciliation of BACKLOG row 2).** `birth_tick` is an
+  integer tick on the world clock and **may be negative** (born before world tick 0). The
+  BACKLOG row's "`birth_tick >= 0`" is superseded: at the defaults (20 ticks/day, 20 days/year) a
+  year is 400 ticks and the adult threshold is 16 years = 6,400 ticks, so with `birth_tick >= 0`
+  every seeded agent would be a child for ~6,400 ticks and no demo or short pair could ever show
+  an adult — the roadmap's own stage rules would be dead on arrival. The binding consistency
+  rule is **`birth_tick <= tick`** (checked by D97-D8); `birth_tick` is validated as an int
+  (`bool` rejected) with no lower bound. The seed population is **adults and elders only** (a
+  settled village; no children at seed — children arrive through D101's birth): fixtures give
+  every agent a deterministic pre-world birth tick spread across adult (16–54 y) and elder
+  (≥ 55 y), with at least one elder and several adults in `world/demo_v1.json` (disclose the
+  exact ages/stages at tick 0).
+- **D97-D4 — derived, never stored; no digest change.** Age and stage are computed at render/check
+  time with the D96 helpers from the engine's clock config: `age_days = (tick - birth_tick) //
+  ticks_per_day` (`domain/day_clock.py:263`), `life_stage = life_stage_for(age_days,
+  days_per_year=...)` (`:273`), `years = age_days // days_per_year`. Nothing derived is written to
+  the graph and **no `TickReport`/`WorldStateSnapshot` field is added** — `deterministic_digest()`
+  must not move (`tests/e2e/test_determinism.py`, `orchestrator/consistency.py:118-123`). A
+  renderer facing `birth_tick > tick` (a malformed fixture) clamps the age to 0 for that render
+  instead of crashing the tick — the D97-D8 check is what reports it.
+- **D97-D5 — the prompt change (declared → `pair_required`).** One vocabulary end to end: the
+  prompt uses the same ASCII tokens as the graph/model (`female`/`male`, `child`/`adult`/`elder`)
+  and ASCII Polish labels like the other prompt constants (`DZIEN`, `faza`). (a) The day header
+  `DAY_HEADER_TEMPLATE` (`domain/prompts_pl.py:199`, rendered `context_builder.py:224-235`) gains
+  the derived hour and the night cue from the configured window: `DZIEN %(day)s |
+  faza=%(phase)s | godzina=%(hour)s | noc=%(night)s` where `godzina = hour_of_day(tick,
+  ticks_per_day=...)` (`0..23`) and `noc` is `tak`/`nie` from `is_night(tick,
+  ticks_per_day=..., night_start_hour=..., night_end_hour=...)`. (b) `_agent_line`
+  (`context_builder.py:795-811`) gains, **appended after the existing fragments and only when
+  the props are present**, `plec=<female|male>`, `wiek=<N>l` (`years`, integer), `etap=<child|
+  adult|elder>` — an agent without the props keeps its `AGENT` line byte-identical (the D39/D45
+  pattern; the mock/scripted parsers at `api/mock.py:60-69`/`simulation/scripted_inference.py:74-84`
+  read the key only). Depth lines (`context_builder.py:972,1048`) and the snapshot renderer
+  (`graph/serializer.py:144-152`) are **not** changed. Season/holiday prompt rendering stays out
+  of scope.
+- **D97-D6 — night is felt, not social (pure circadian rule).** `domain/character.py:38
+  character_tick` and `:71 character_needs_tick` gain an `is_night: bool = False` keyword: an
+  active agent decays **−0.03** energy at night (vs −0.02 by day) and a resting agent recovers
+  **+0.06** at night (vs +0.04 by day); mood drift/bonuses and the social/purpose rules are
+  unchanged. `is_night=False` (the default) keeps every existing unit-level number identical;
+  the call site `orchestrator/tick_world.py:199` derives the flag from the tick and the engine
+  clock config (`is_night(tick_id, ticks_per_day=..., night_start_hour=..., night_end_hour=...)`)
+  and passes it — so engine-level pins that traverse night ticks move and must be re-pinned and
+  disclosed (`tests/unit/test_d39_character.py`, `tests/integration/test_d39_character.py:189,
+  334-343`, `tests/integration/test_d45_needs_tick.py:140-148`). No social outcome, no mood
+  change, no new setting.
+- **D97-D7 — worldgen determinism (D73 rule) + fixtures.** The new draws go on a **third,
+  distinct RNG stream** (a new salt constant in `simulation/worldgen.py`, not `rng` and not
+  `extra_rng = seed^0xD56`) so neither existing stream's draw order nor value changes. Proof
+  required in evidence: for the pinned seed (42, 20 agents) every pre-D97 field
+  (`mood`/`energy`/`gold`/routes/items/confidence) is **identical** to the pre-gate generator;
+  only `gender`/`birth_tick` are new. `scenarios/scale-20.json` is regenerated (the byte-identity
+  test `tests/unit/test_d56_worldgen.py:101-112` and the pinned RNG numbers `:182-205` updated,
+  disclosed); `world/demo_v1.json` gains `gender`/`birth_tick` for every agent (deterministic
+  adult/elder mix, D97-D3).
+- **D97-D8 — consistency / invariants.** Add a Cypher check enforcing **`birth_tick <= tick`**
+  and **`gender IN ['female','male']`** for every `:Entity:Agent` — either extending
+  `C04_tick_regression.cypher` (which already walks entity timestamps vs the world tick) or a new
+  `C16_*.cypher`; register it in `domain/invariants.py` (`CHECKS`) and
+  `orchestrator/consistency.py` (`RULES`) and prove it with an integration test that a violating
+  graph is reported (and a clean graph stays green). `AgentSeed.gender` rejects an unknown value
+  and `birth_tick` rejects a bool at model validation (unit-tested).
+- **D97-D10 — architect V3 base pre-run (done 2026-12-29, before the loop started; two runs
+  disclosed).** Base arm `B_D97_base` run from a detached checkout of the branch base `19e4a8b`
+  (`PYTHONPATH=<checkout>/src`) against a freshly reset `neo4j` database, no implementer running:
+  `--arm B_D97_base --ticks 80 --seed 42 --s2 --system2-every 5 --batch-size 16 --pause 0
+  --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database
+  neo4j`. **Run 1:** `commit=19e4a8b…`, `dirty=false`, `reset_verified=true`, `incomplete=false`,
+  degraded **3/105 turns = 2.86 %** (`E_REF_UNKNOWN_AGENT` 3), `conflict_retry` 5, 130 calls,
+  842,419 tokens, `wall_s` 340.83 — **its artefacts were lost** when the architect removed the
+  checkout (they were gitignored inside it): recorded as a process slip. **Run 2 (the pair's base
+  arm):** same commit/params, 80 ticks completed, `dirty=false`, `reset_verified=true`,
+  `incomplete=false`, degraded **0/88 turns = 0.0 %**, `degraded_reasons {}` (recorded as a
+  zero), `conflict_retry` 2, 107 calls, prompt 603,281 / completion 96,923 / **total 700,204
+  tokens**, `wall_s` 308.86. The two runs differ (105 vs 88 turns, 3 vs 0 degraded): a single-seed,
+  single-provider pair is observability, not a distribution — the deterministic mechanism tests
+  remain the proof. **Surviving artefacts:** `/tmp/d97-base-arm/ab-armB-d97-base/{base-manifest.json,
+  summary.json,trace.jsonl}` (read-only for the implementer). The **implementer copies them into
+  the gate worktree's `benchmarks/results/external/ab-armB-d97-base/`** (force-add `trace.jsonl`,
+  per WORKFLOW) and runs **only the post arm** (`B_D97` at the implementation commit, same params,
+  on the isolated `:7688` container, `dirty=false`, resolved model id) so the pair is base
+  `19e4a8b` (run 2) vs post. Nobody else touches the arm DBs while an arm runs (D95-D4 collision
+  lesson).
+- **D97-D9 — out of scope.** Old-age death and memory (D98); courtship/partnership (D99);
+  intimacy/conception (D100); pregnancy/birth/childhood rules incl. minor-action restrictions
+  (D101); worksite founding (D102); observability fields, demo rendering, verification run
+  (D103); season/holiday prompt rendering; `examples/**`; migrations; new settings; any prompt
+  change beyond D97-D5.
+
+**Tasks.**
+
+- **D97-T1** — model + storage: `Gender`, `AgentSeed`/`Agent` fields, `_agent_row` + `Agent`
+  MERGE template, fixture validation (D97-D2) + tests.
+- **D97-T2** — worldgen third stream + regenerated `scenarios/scale-20.json` + `world/demo_v1.json`
+  props (D97-D3, D97-D7) + determinism proof + tests.
+- **D97-T3** — prompt rendering: day header `godzina`/`noc`, `AGENT` `plec`/`wiek`/`etap`
+  (D97-D4, D97-D5) + exact-line and stage-boundary tests.
+- **D97-T4** — circadian character rule + call site wiring + re-pinned numeric tests (D97-D6).
+- **D97-T5** — consistency check + invariants/consistency registration + integration test
+  (D97-D8).
+- **D97-T6** — manifest eligibility, recorded provider pair (`deepseek-flash`, 80 ticks, seed 42,
+  resolved model id, `dirty=false`), mock re-stamp (D97-D5), evidence in `AUDIT_ANSWERS.md`
+  (A1–A8).
+
+**Acceptance (binding).**
+
+- **A1** — model/storage evidence: `file:line` for `Gender`, both models, `_agent_row`, the MERGE
+  template; tests that a seeded fixture writes `gender`/`birth_tick` onto the node and that an
+  unknown gender / bool `birth_tick` is refused.
+- **A2** — worldgen/fixture evidence: the third-stream proof (pre-D97 field values identical for
+  the pinned seed, only the two new fields added), `scenarios/scale-20.json` regenerated with
+  the byte-identity test updated, `world/demo_v1.json` ages/stages table at tick 0 (≥ 1 elder,
+  several adults, no children — counts disclosed).
+- **A3** — prompt evidence: the rendered day header with `godzina`/`noc` at day and night ticks
+  (exact lines) and the `AGENT` line with `plec`/`wiek`/`etap`; a test that advancing the tick
+  moves age/stage and that child/adult/elder boundaries (15y 364d / 16y / 54y / 55y) render the
+  right `etap`; an agent without the props renders the pre-D97 line byte-identically.
+- **A4** — circadian evidence: night-vs-day active decay (−0.03 vs −0.02) and resting recovery
+  (+0.06 vs +0.04) unit-tested, mood/social/purpose unchanged, `is_night=False` reproduces the
+  pre-D97 numbers, the call site passes the derived flag (file:line + an engine-level test at a
+  night tick), and a statement that no social outcome was added.
+- **A5** — consistency evidence: the check text/registration (`file:line`), an integration test
+  that a violating graph (`birth_tick > tick` or an out-of-set gender) is reported, and a clean
+  graph staying green.
+- **A6** — manifest + pair evidence: `pair_required` eligibility record (which hashes moved),
+  the recorded pair base vs post (80 ticks, seed 42, `deepseek-flash`, resolved model id,
+  `dirty=false`) with counts for degraded rate, answered@5, `id_leakage`, tokens and stage
+  distribution (zeros recorded as negatives), and the mock re-stamp if due.
+- **A7** — green gates: `make test-fast`, `make lint`, `make typecheck`, `make test-prompts`,
+  `make audit` 0 fail, integration/concurrency; baseline-fails evidence for every new test.
+- **A8** — scope proof: allowed paths only (`ImplementerWrite: benchmarks/results` respected;
+  `check-role-scope.sh` OK); no `examples/**`, no migration, no digest move, no new setting.
+
+**Evidence format.** claim + `file:line` + test name + exact command + its output; baseline-fails
+evidence for each new test (state the pre-gate result); `make audit` output (`0 fail`); scope
+proof; every count stated, a zero recorded as a negative result.
+
+**Out of scope.** see D97-D9.
+
+**Definition of done.** A1–A8 hold; every seeded agent carries `gender` (closed `female`/`male`
+set) and a `birth_tick` (`<= tick`), age and stage are derived at render time from the D96
+helpers with no stored derived state and no digest move; the day header renders the derived hour
+and night cue and the `AGENT` line renders `plec`/`wiek`/`etap` (absent props → byte-identical
+pre-D97 line); night makes active work cost more and rest recover more through a pure,
+unit-tested rule with no social outcome; a Cypher check enforces `birth_tick <= tick` and the
+gender domain; `scenarios/scale-20.json` is regenerated with existing draws unchanged; the
+manifest records `pair_required` and the recorded pair is in evidence; all gates green; the
+auditor's PASS closes D97.
+
+**Files to read.** `src/socius_engine/domain/ontology.py:118-133,377-410`,
+`domain/models.py:75-86`, `domain/enums.py:64-76`, `domain/day_clock.py:85-94,189-349`,
+`domain/character.py:30-100`, `domain/prompts_pl.py:190-215,331`,
+`orchestrator/context_builder.py:220-240,790-815,968-1048`, `orchestrator/tick_world.py:150-266`,
+`graph/seed.py:54-71,183-193`, `graph/cypher/checks/C04_tick_regression.cypher`,
+`domain/invariants.py:23-138`, `orchestrator/consistency.py:20-123`,
+`simulation/worldgen.py:19-345`, `world/demo_v1.json`, `scenarios/scale-20.json`,
+`tools/prompt_manifest.py:214-263,576-760`, `tests/unit/test_d56_worldgen.py:101-205`,
+`tests/unit/test_d39_character.py`, `tests/unit/test_d45_character.py`,
+`tests/unit/test_context_builder.py:113-194`, `tests/unit/test_prompt_manifest.py:150-160,441-497`,
+`tests/e2e/test_determinism.py:27-38`, `docs/engineering/SRC_SURVEY.md` § "Latest survey —
+2026-12-29", `docs/engineering/BACKLOG.md` § "Living world roadmap" (row 2).
+
+## D97 acceptance and merge record (architect, Round D97-R2 PASS after the D97-R1 BLOCKED triage)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D97-R2 (`Gate: D97`), audited commit
+`b0ac82e3071a9448b867b4079f9fdbd992c86f80`, branch tip
+`a6556b023e24f27ed206a8fb02754fd4827396b9` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`.
+
+**Round D97-R1: BLOCKED handoff and architect triage (no waiver).** The implementer reported
+BLOCKED (`ebfea1f`) with the code, tests, worldgen stream, manifest pair and base-arm artefacts
+done: D97-D1/D7 require `gender`/`birth_tick` on every agent in `world/demo_v1.json`, but the gate
+header carried only `ImplementerWrite: benchmarks/results`, so the role sandbox (`denyWrite`
+`world`) refused the fixture edit — 69 tests red on the unpatched fixture. Triage: the contract
+already authorized the file (D97-D2/D7 needs the props on every seeded agent); the header was
+corrected to `ImplementerWrite: benchmarks/results, world/demo_v1.json` (`0ed08d7`, D23
+precedent) and recorded as **D97-D1 correction**; the stale `BLOCKED` handoff was restored to
+`main`'s copy on the branch (`e30dc7d`, D86-a/D81 precedent) so the conductor re-runs the
+implementer. **Second interruption:** the re-run applied the fixture patch (`f47806b`) and the
+pair + mock re-stamp (`5a34143`), then hit the 1800 s role timeout (exit 143) before writing the
+D97 evidence; resumed with a 3600 s role timeout → evidence `b0ac82e` (`READY_FOR_AUDIT`) →
+Round D97-R2 PASS.
+
+**What shipped (D97-D1..D8; `src/` + tests + fixtures + scenarios, prompt change → pair).**
+`Gender` closed `female`/`male` (`domain/enums.py:79-81`); `AgentSeed.gender`/`birth_tick`
+(`domain/ontology.py:129-130`, bool/non-int rejection `:137-142`) and `Agent` (`domain/models.py:95-96`);
+seed props through `_agent_row` (`graph/seed.py:65-66`) and the `Agent` MERGE SET (`:191`);
+`birth_tick` may be **negative** (D97-D3 reconciliation — pre-world birth). Worldgen third RNG
+stream `_LIFECYCLE_STREAM_SALT = 0xD97` (`simulation/worldgen.py:27-29,315,341-348,359-360`) —
+every pre-D97 generated field byte-identical (audit recomputed the pre-gate fixture hash
+`b0a55528…` and matched it after stripping only `gender`/`birth_tick`); `scenarios/scale-20.json`
+regenerated; `world/demo_v1.json` gains the props (Kael male 42 y adult, Barris male 31 y adult,
+Marta female 58 y elder — 2 adults, 1 elder, 0 children). Prompt (D97-D5):
+`DAY_HEADER_TEMPLATE = "DZIEN %(day)s | faza=%(phase)s | godzina=%(hour)s | noc=%(night)s"`
+(`domain/prompts_pl.py:199`, rendered `orchestrator/context_builder.py:261-276` from
+`hour_of_day`/`is_night` with the configured window) and `_agent_line` appending
+`plec=<female|male>|wiek=<years>l|etap=<child|adult|elder>` derived from `age_days`/
+`life_stage_for` only when the props exist (`context_builder.py:859-878`) — no stored derived
+state, no `TickReport` field, no digest move. Circadian rule (D97-D6):
+`_NIGHT_ACTIVE_ENERGY_DECAY = 0.03`, `_NIGHT_RESTING_ENERGY_GAIN = 0.06`
+(`domain/character.py:16-19,42-67`), `character_needs_tick` forwards the flag (`:80-112`), call
+site derives `is_night(tick_id, …)` once per tick (`orchestrator/tick_world.py:177-183,218`);
+mood/social/purpose unchanged. Consistency (D97-D8): new
+`graph/cypher/checks/C16_agent_lifecycle.cypher:1-9` (`birth_tick` NULL/`> tick`, `gender`
+NULL/out of set), `INV-17 → C16` (`domain/invariants.py:136-142,148`), `RULES["C16"]`
+(`orchestrator/consistency.py:36`).
+
+**Manifest and recorded pair (V6/V3).** Manifest sha `2b5d78bd… → 763280c8…`; eligibility
+`verdict: pair_required`, `reasons: ["manifest_hash_changed"]`, `--activation-count 2`,
+`digest_changed: false`, `dispatch_changed: false`; changed hashes `fixture_sha256` + all six
+`mock_context_sha256.*`. Base `19e4a8bf…` (architect V3 pre-run, run 2 — see D97-D10) vs post
+`f47806b5…`, both `dirty=false`, `reset_verified=true`, `incomplete=false`, 80/80 ticks, seed 42,
+`deepseek-flash` (resolved `DeepSeek-V4.1-Flash`), S2 every 5: turns 88 → 95; **degraded 0
+(0.0 %) → 1 (1.05 %, `E_REF_UNKNOWN_AGENT` 1)**; `answered_lexical@5` 92.31 % → 88.24 %,
+`answered_any@5` 100 % → 94.12 %; speech `id_leakage` 0/51 → 0/49; S2 summary `id_leakage`
+0/10 → 0/10; tokens 700,204 → 735,538 (prompt 603,281 → 647,074, completion 96,923 → 88,464);
+calls 107 → 114/115; `conflict_retry` 2 → 3; wall 308.86 s → 319.84 s. `is_night` true on 28/80
+ticks in both arms; post 29/95 turns on night ticks (the night rule exists only in post).
+**Recorded negatives:** the base arm has no `gender`/`birth_tick` in fixture or code (no
+lifecycle tokens in the base summary/trace), so the base stage-distribution cell is a roster
+note, not a measurement. Mock re-stamp at `f47806b5…`: all 30 `summary.csv` + 40
+`ablations/summary.csv` rows re-stamped.
+
+**Checks (auditor round, from the worktree).** `make test-fast` **2338 passed, 1 skipped**;
+`make lint` 350 files; `make typecheck` 116 + 2 files; `make test-prompts` PASS; `make audit` 0
+fail, 0 warn, 12 info; real Neo4j `:7688`: `tests/integration` **232 passed**,
+`tests/concurrency` **6 passed**; baseline-fails: the two new D97 modules on pre-gate main →
+**21 failed** (`KeyError: 'gender'`, `unknown check query: 'C16_agent_lifecycle'`). Scope
+`check-role-scope.sh implementer main` OK; diff = `src/**`, `tests/**`, `scenarios/scale-20.json`,
+`world/demo_v1.json`, `benchmarks/results/**`, `AUDIT_ANSWERS.md`.
+
+**Disclosed for cleanup-D97.** `docs/engineering/API.md:364` still carries the D96 sentence "No
+prompt text changed (the rendered `DZIEN` line stays day + phase only)", superseded by D97-D5 —
+left outside this gate's write boundary; fix in cleanup-D97. `API.md` otherwise untouched (no
+exported `socius_engine.api` symbol changed).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my8106n7-42ae` (`--gate D97`),
+`--by human`, note: owner standing delegation 2026-12-27 (remaining queue + Living world
+roadmap); `merge-gate.sh --require-human-approval feature/d97-age-gender-stages` → `OK`, rc=0
+(the gate's own exit status checked, not a pipeline tail — D96-a lesson).
+
+**Merge record (no post-merge audit).** Merge commit
+`e29cfa28e9a0701aa0960b0af4298b21cc2293fa` (`--no-ff` of `feature/d97-age-gender-stages` into
+`main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d97-age-gender-stages^{tree}
+# 5d81826e493eae2acf1625030ba440b584e1469a == 5d81826e493eae2acf1625030ba440b584e1469a (identical)
+$ git diff --name-status b0ac82e..a6556b0
+M	docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `0ed08d7..e29cfa2`.
+
+**Post-merge.** `.worktrees/d97-age-gender-stages` removed; branch
+`feature/d97-age-gender-stages` deleted; `.worktrees/chore-d97` (branch `chore/d97`) created;
+**cleanup-D97 opened** (D97 touches `src/`, `world/` and `scenarios/` → full cleaner → auditor
+cleanup; carry the `API.md:364` fix and the D97 pair/handoff notes). Next after cleanup-D97:
+Living world roadmap **D98** (old-age death and memory) — promote after a fresh survey.
+
+---
+
