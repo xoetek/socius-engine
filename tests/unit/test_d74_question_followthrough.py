@@ -392,7 +392,7 @@ def test_context_without_questions_is_byte_identical_pin() -> None:
     built = _build([])
     expected = (
         "SIM t=10 d=2 mode=S1\n"
-        "DZIEN 1 | faza=wieczor\n"
+        "DZIEN 1 | faza=wieczor | godzina=12 | noc=nie\n"
         "AGENT a:kael (Kael)|szynkarz\n"
         "LOKALIZACJA l:karczma|wspolobecni=a:barris (Barris)\n"
         "ZADANIA\n"
@@ -413,7 +413,7 @@ def test_context_without_questions_is_byte_identical_pin() -> None:
     )
     assert built.text == expected
     assert built.sections["PYTANIA"] == ()
-    assert built.prompt_hash == "7c348e4ef18f5f6adbddfa084665a6beb7d13d5cdd3e4d96dbb375feb9314b52"
+    assert built.prompt_hash == "2136b08e495d19a905b9ca22aff1a257e75b70d45b50b29020f047da87028f6d"
 
 
 def test_system_prompt_carries_question_answer_clause() -> None:

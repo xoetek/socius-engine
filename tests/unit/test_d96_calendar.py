@@ -338,7 +338,10 @@ def test_life_stage_thresholds_child_adult_elder(days_per_year: int) -> None:
 def test_age_and_stage_reject_invalid_and_future_inputs() -> None:
     with pytest.raises(ValueError):
         age_days(10, 9)
-    for bad in (-1, True, False, "0", None, 1.5):
+    # D97-D3: birth_tick may be negative (born before the world epoch).
+    assert age_days(-1, 10) == 0
+    assert age_days(-20, 10) == 1
+    for bad in (True, False, "0", None, 1.5):
         with pytest.raises(ValueError):
             age_days(bad, 10)  # type: ignore[arg-type]
         with pytest.raises(ValueError):

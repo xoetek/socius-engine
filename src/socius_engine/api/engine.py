@@ -1610,7 +1610,11 @@ async def create_engine(
                 session_id=resolved_session_id,
                 every_n_ticks=max(1, system2_every),
                 context_builder=ContextBuilder(
-                    budget_tokens=S2_BUDGET, ticks_per_day=resolved_ticks_per_day
+                    budget_tokens=S2_BUDGET,
+                    ticks_per_day=resolved_ticks_per_day,
+                    days_per_year=resolved_days_per_year,
+                    night_start_hour=resolved_night_start,
+                    night_end_hour=resolved_night_end,
                 ),
                 capture_rejections=resolved_settings.capture_rejections,
                 rejection_excerpt_chars=resolved_settings.rejection_excerpt_chars,
@@ -1625,6 +1629,9 @@ async def create_engine(
             context_builder=ContextBuilder(
                 budget_tokens=resolved_settings.max_context_tokens,
                 ticks_per_day=resolved_ticks_per_day,
+                days_per_year=resolved_days_per_year,
+                night_start_hour=resolved_night_start,
+                night_end_hour=resolved_night_end,
             ),
             session_id=resolved_session_id,
             depth=depth,

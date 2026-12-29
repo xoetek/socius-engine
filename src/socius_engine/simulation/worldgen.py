@@ -13,6 +13,7 @@ import random
 from typing import Any
 
 from ..domain import PRACUJE_W, WorldFixture
+from ..domain.day_clock import DAYS_PER_YEAR, TICKS_PER_DAY
 
 __all__ = ["generate_fixture", "ROLES", "LOCATION_KINDS"]
 
@@ -23,6 +24,9 @@ _ITEM_KINDS = ("weapon", "tool", "food", "key", "treasure")
 # unchanged byte-for-byte. Names and locations (D73-D3) are derived from indices only and draw
 # from neither RNG stream, so the RNG-derived fields stay byte-identical.
 _EXTRA_STREAM_SALT = 0xD56
+# Third, distinct RNG stream for the D97 lifecycle fields (gender, birth_tick) so neither the
+# main stream nor the extra stream's draw order or values change.
+_LIFECYCLE_STREAM_SALT = 0xD97
 # 200 distinct Polish first names (D73-D3): every roster slot below 200 gets its own first name;
 # larger rosters cycle the pool with a deterministic numeric suffix instead of repeating a name.
 _FIRST = (
@@ -308,6 +312,7 @@ def generate_fixture(
 ) -> WorldFixture:
     rng = random.Random(seed)
     extra_rng = random.Random(seed ^ _EXTRA_STREAM_SALT)
+    lifecycle_rng = random.Random(seed ^ _LIFECYCLE_STREAM_SALT)
     n_locations = locations or max(2, agents // 10)
 
     locs: list[dict[str, Any]] = []
@@ -333,6 +338,14 @@ def generate_fixture(
     for i in range(agents):
         key = f"agent_{i:04d}"
         role = ROLES[i % len(ROLES)]
+        # D97: settled-village population (adults and elders only, no children); every
+        # lifecycle draw comes from the third stream so the other two stay byte-identical.
+        gender = lifecycle_rng.choice(("female", "male"))
+        years = lifecycle_rng.randint(55, 80) if i % 5 == 4 else lifecycle_rng.randint(18, 54)
+        day_in_year = lifecycle_rng.randrange(DAYS_PER_YEAR)
+        tick_in_day = lifecycle_rng.randrange(TICKS_PER_DAY)
+        age_days = years * DAYS_PER_YEAR + day_in_year
+        birth_tick = -(age_days * TICKS_PER_DAY + tick_in_day)
         agent_rows.append(
             {
                 "key": key,
@@ -343,6 +356,8 @@ def generate_fixture(
                 "energy": round(rng.uniform(0.2, 1.0), 2),
                 "gold": rng.randint(0, 50),
                 "traits": [],
+                "gender": gender,
+                "birth_tick": birth_tick,
             }
         )
         agent_loc = locs[i % len(locs)]

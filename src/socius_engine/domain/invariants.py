@@ -1,4 +1,4 @@
-"""SSoT invariants (INV-01..INV-16) and their consistency-check names (C1..C15).
+"""SSoT invariants (INV-01..INV-17) and their consistency-check names (C1..C16).
 
 Each invariant is asserted either in the writer transaction, in the retrieval predicate, or by a
 ``graph/cypher/checks`` query run after every turn in debug mode and always in acceptance tests
@@ -133,9 +133,16 @@ INVARIANTS: tuple[Invariant, ...] = (
         "evidence existence",
         "C15",
     ),
+    Invariant(
+        "INV-17",
+        "Agent lifecycle props: birth_tick <= world tick and gender in the closed female/male set",
+        "seed/worldgen validation stamps gender and birth_tick on every Agent; C16 checks that "
+        "every Agent carries both props with birth_tick <= world tick and a valid gender",
+        "C16",
+    ),
 )
 
 CHECK_BY_INVARIANT: dict[str, str] = {inv.code: inv.check for inv in INVARIANTS if inv.check}
 
 # Consistency check names, in canonical order (A §1.4).
-CHECKS: tuple[str, ...] = tuple(f"C{i}" for i in range(1, 16))
+CHECKS: tuple[str, ...] = tuple(f"C{i}" for i in range(1, 17))

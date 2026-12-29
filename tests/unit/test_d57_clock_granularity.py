@@ -46,6 +46,8 @@ from socius_engine.domain.day_clock import (
     daily_task_key,
     day_end_tick,
     day_for,
+    hour_of_day,
+    is_night,
     phase_for,
     phase_window,
     plan_daily_task,
@@ -507,13 +509,15 @@ def test_context_builder_renders_configured_day_and_phase(ticks_per_day: int) ->
         built = builder.build(_ctx(tick=tick), agent_key="kael")
         expected = (
             f"DZIEN {day_for(tick, ticks_per_day=ticks_per_day)} | "
-            f"faza={phase_for(tick, ticks_per_day=ticks_per_day)}"
+            f"faza={phase_for(tick, ticks_per_day=ticks_per_day)} | "
+            f"godzina={hour_of_day(tick, ticks_per_day=ticks_per_day)} | "
+            f"noc={'tak' if is_night(tick, ticks_per_day=ticks_per_day) else 'nie'}"
         )
         assert built.text.splitlines()[1] == expected
         assert built.sections["AGENT"][0] == expected
     # Default builder keeps the pinned line byte-identical.
     assert (
-        "DZIEN 1 | faza=rano"
+        "DZIEN 1 | faza=rano | godzina=0 | noc=tak"
         in ContextBuilder(budget_tokens=1200).build(_ctx(tick=0), agent_key="kael").text
     )
 

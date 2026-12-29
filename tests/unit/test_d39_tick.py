@@ -299,6 +299,7 @@ async def test_character_update_commits_for_all_agents_with_c2_params_and_gateke
             spoke_involved=True,
             began_task=False,
             completed_task=False,
+            is_night=True,
         ),
         "barris": character_needs_tick(
             -0.2,
@@ -311,6 +312,7 @@ async def test_character_update_commits_for_all_agents_with_c2_params_and_gateke
             spoke_involved=False,
             began_task=False,
             completed_task=True,
+            is_night=True,
         ),
         "marta": character_needs_tick(
             0.4,
@@ -323,12 +325,14 @@ async def test_character_update_commits_for_all_agents_with_c2_params_and_gateke
             spoke_involved=True,
             began_task=False,
             completed_task=False,
+            is_night=True,
         ),
     }
-    # ACTIVE energy decays by 0.02; ASLEEP energy rises by 0.04.
-    assert expected_params["kael"][1] == 0.78
-    assert expected_params["barris"][1] == 0.53
-    assert expected_params["marta"][1] == 0.94
+    # Tick 0 is a night tick (hour 0 falls in the 21..05 window): ACTIVE decays by 0.03 and
+    # ASLEEP recovers by 0.06 under the D97-D6 circadian rule.
+    assert expected_params["kael"][1] == 0.77
+    assert expected_params["barris"][1] == 0.52
+    assert expected_params["marta"][1] == 0.96
     # SPEAK_TO target and COMPLETE_TASK agent each get the +0.15 mood term.
     assert expected_params["marta"][2] == 0.13  # 0.4 - 0.02 + 0.15
     assert expected_params["barris"][2] == 0.16  # -0.2 + 0.01 + 0.15

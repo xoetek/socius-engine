@@ -13,6 +13,10 @@ __all__ = ["character_tick", "character_needs_tick"]
 
 _ACTIVE_ENERGY_DECAY = 0.02
 _RESTING_ENERGY_GAIN = 0.04
+# D97-D6: pure circadian energy rule (night ticks) — sharper decay while active, double recovery
+# while resting. The default ``is_night=False`` keeps every pre-D97 number identical.
+_NIGHT_ACTIVE_ENERGY_DECAY = 0.03
+_NIGHT_RESTING_ENERGY_GAIN = 0.06
 _MOOD_DRIFT = 0.05  # fraction of mood that decays toward 0 each tick
 _EVENT_MOOD_BONUS = 0.15
 _MOOD_MIN = -1.0
@@ -42,20 +46,25 @@ def character_tick(
     was_active: bool,
     spoke_target_of_agent: bool,
     completed_task_by_agent: bool,
+    is_night: bool = False,
 ) -> tuple[float, float, float]:
-    """Return ``(mood_prime, energy_prime, mood_delta)`` for one tick (C2).
+    """Return ``(mood_prime, energy_prime, mood_delta)`` for one tick (C2, D97-D6).
 
-    - energy: an active (turned) agent decays by 0.02 (floored at 0.0); an
-      asleep/deferred agent recovers by 0.04 (capped at 1.0).
+    - energy: an active (turned) agent decays by 0.02 (0.03 on a night tick) floored at 0.0;
+      an asleep/deferred agent recovers by 0.04 (0.06 on a night tick) capped at 1.0. The
+      circadian rule is pure: ``is_night`` is passed in by the caller and defaults to
+      ``False`` (pre-D97 numbers unchanged).
     - mood: drifts 5 % toward 0, gains 0.15 when the agent was the named target of a
       committed ``SPEAK_TO`` and 0.15 when it committed a ``COMPLETE_TASK``, then is
-      clamped to ``[-1.0, 1.0]``.
+      clamped to ``[-1.0, 1.0]`` (unaffected by ``is_night``).
     - ``mood_delta = mood_prime - mood`` (computed before rounding, then rounded).
     """
     if was_active:
-        energy_prime = max(_ENERGY_MIN, energy - _ACTIVE_ENERGY_DECAY)
+        decay = _NIGHT_ACTIVE_ENERGY_DECAY if is_night else _ACTIVE_ENERGY_DECAY
+        energy_prime = max(_ENERGY_MIN, energy - decay)
     else:
-        energy_prime = min(_ENERGY_MAX, energy + _RESTING_ENERGY_GAIN)
+        gain = _NIGHT_RESTING_ENERGY_GAIN if is_night else _RESTING_ENERGY_GAIN
+        energy_prime = min(_ENERGY_MAX, energy + gain)
 
     raw_mood = mood - _MOOD_DRIFT * mood
     if spoke_target_of_agent:
@@ -80,11 +89,13 @@ def character_needs_tick(
     spoke_involved: bool,
     began_task: bool,
     completed_task: bool,
+    is_night: bool = False,
 ) -> tuple[float, float, float, float, float]:
     """Return ``(mood', energy', mood_delta, social', purpose')`` for one tick (D45-T1).
 
     Added beside ``character_tick`` so the D39 signature/semantics stay unchanged. Mood,
-    energy and ``mood_delta`` delegate to ``character_tick``; needs update as:
+    energy and ``mood_delta`` delegate to ``character_tick`` (``is_night`` passes through to
+    the D97-D6 circadian energy rule, defaulting to ``False``); needs update as:
 
     - social: decays 0.03 per tick, +0.20 once when the agent participated in a committed
       ``SPEAK_TO`` this tick (speaker or named target), clamped to ``[0.0, 1.0]``;
@@ -97,6 +108,7 @@ def character_needs_tick(
         was_active=was_active,
         spoke_target_of_agent=spoke_target_of_agent,
         completed_task_by_agent=completed_task_by_agent,
+        is_night=is_night,
     )
 
     raw_social = social - _SOCIAL_DECAY + (_SOCIAL_SPEAK_BONUS if spoke_involved else 0.0)

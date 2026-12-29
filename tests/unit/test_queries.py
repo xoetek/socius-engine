@@ -23,7 +23,7 @@ def test_all_query_files_load():
     assert {"agent_core", "tasks", "recent_events"} <= set(READ_QUERIES)
     assert "event_participants" in READ_QUERIES
     assert {"ego_vis_d1", "ego_vis_d2", "ego_vis_d3"} <= set(READ_QUERIES)
-    assert len(CHECK_QUERIES) == 15
+    assert len(CHECK_QUERIES) == 16
     assert {"T18_move", "T19_arrive", "T2_speak", "T5_update_task", "T9_idle"} <= set(WRITE_QUERIES)
     assert "T25_introduce" in WRITE_QUERIES
     assert "T26_speak_target_present" in READ_QUERIES

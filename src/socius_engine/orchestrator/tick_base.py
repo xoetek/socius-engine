@@ -42,6 +42,9 @@ if TYPE_CHECKING:
         interactive: bool
         interactive_system2_every: int | None
         ticks_per_day: int
+        days_per_year: int
+        night_start_hour: int
+        night_end_hour: int
         system2_calls: int
         system2_committed: int
         system2_replayed: int

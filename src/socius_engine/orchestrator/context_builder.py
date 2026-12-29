@@ -20,7 +20,21 @@ from ..domain import (
     normalise_question_tokens,
     question_marker,
 )
-from ..domain.day_clock import TICKS_PER_DAY, day_for, phase_for, validate_ticks_per_day
+from ..domain.day_clock import (
+    DAYS_PER_YEAR,
+    NIGHT_END_HOUR,
+    NIGHT_START_HOUR,
+    TICKS_PER_DAY,
+    age_days,
+    day_for,
+    hour_of_day,
+    is_night,
+    life_stage_for,
+    phase_for,
+    validate_days_per_year,
+    validate_night_window,
+    validate_ticks_per_day,
+)
 from ..domain.ontology import RouteEdge, is_player_key, route_edges_from_graph_edges
 from ..domain.prompts_pl import (
     AFFORDANCE_LEGEND,
@@ -161,15 +175,38 @@ class ContextBuilder:
         *,
         budget_tokens: int | None = None,
         ticks_per_day: int = TICKS_PER_DAY,
+        days_per_year: int = DAYS_PER_YEAR,
+        night_start_hour: int = NIGHT_START_HOUR,
+        night_end_hour: int = NIGHT_END_HOUR,
     ) -> None:
         self._explicit_budget = budget_tokens
         self._ticks_per_day = validate_ticks_per_day(ticks_per_day)
+        self._days_per_year = validate_days_per_year(days_per_year)
+        (
+            self._night_start_hour,
+            self._night_end_hour,
+        ) = validate_night_window(night_start_hour, night_end_hour)
         self._tick: int | None = None
 
     @property
     def ticks_per_day(self) -> int:
         """Configured day-clock length used for the day/phase header (D57)."""
         return self._ticks_per_day
+
+    @property
+    def days_per_year(self) -> int:
+        """Configured calendar year length used for age rendering (D97)."""
+        return self._days_per_year
+
+    @property
+    def night_start_hour(self) -> int:
+        """Configured night window start hour (D97)."""
+        return self._night_start_hour
+
+    @property
+    def night_end_hour(self) -> int:
+        """Configured night window end hour (D97)."""
+        return self._night_end_hour
 
     def budget_for(self, mode: str) -> int:
         if self._explicit_budget is not None:
@@ -226,6 +263,15 @@ class ContextBuilder:
             % {
                 "day": day_for(ctx.tick, ticks_per_day=self._ticks_per_day),
                 "phase": phase_for(ctx.tick, ticks_per_day=self._ticks_per_day),
+                "hour": hour_of_day(ctx.tick, ticks_per_day=self._ticks_per_day),
+                "night": "tak"
+                if is_night(
+                    ctx.tick,
+                    ticks_per_day=self._ticks_per_day,
+                    night_start_hour=self._night_start_hour,
+                    night_end_hour=self._night_end_hour,
+                )
+                else "nie",
             }
         ]
         if agent is not None:
@@ -810,6 +856,25 @@ class ContextBuilder:
         for key in ("social", "purpose"):
             if p.get(key) is not None:
                 bits.append(f"{key}={float(p[key]):.2f}")
+        # D97: identity/age render after the existing fragments only when present; a node without
+        # either prop keeps its AGENT line byte-identical to the pre-D97 form.
+        if p.get("gender") is not None:
+            bits.append(f"plec={p['gender']}")
+        if p.get("birth_tick") is not None:
+            tick_now = self._tick if self._tick is not None else 0
+            try:
+                age_days_value = age_days(
+                    p["birth_tick"], tick_now, ticks_per_day=self._ticks_per_day
+                )
+                stage = life_stage_for(age_days_value, days_per_year=self._days_per_year)
+            except ValueError:
+                # D97: a violating graph (malformed/future birth_tick) must render safely, never
+                # crash the prompt builder; clamp the age to 0 days for this render.
+                age_days_value = 0
+                stage = life_stage_for(0, days_per_year=self._days_per_year)
+            years = age_days_value // self._days_per_year
+            bits.append(f"wiek={years}l")
+            bits.append(f"etap={stage}")
         return "|".join(b for b in bits if b)
 
     @staticmethod

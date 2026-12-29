@@ -18,6 +18,7 @@ __all__ = [
     "DispatchState",
     "EventKind",
     "FactStatus",
+    "Gender",
     "ItemKind",
     "JsonValue",
     "LocationKind",
@@ -73,6 +74,11 @@ class AgentKind(_StrEnum):
     # gates on this kind.
     PLAYER = "player"
     NARRATOR = "narrator"
+
+
+class Gender(_StrEnum):
+    FEMALE = "female"
+    MALE = "male"
 
 
 class LocationKind(_StrEnum):

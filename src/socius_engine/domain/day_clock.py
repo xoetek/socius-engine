@@ -261,8 +261,14 @@ def holiday_for(
 
 
 def age_days(birth_tick: int, tick: int, *, ticks_per_day: int = TICKS_PER_DAY) -> int:
-    """Return an agent's age in whole days from ``birth_tick`` to ``tick`` (D96)."""
-    birth = _require_tick(birth_tick)
+    """Return an agent's age in whole days from ``birth_tick`` to ``tick`` (D96, D97-D3).
+
+    ``birth_tick`` may be negative (an agent born before the world epoch) and must be a plain
+    ``int`` (bools rejected); ``tick`` is a non-negative int and must not precede ``birth_tick``.
+    """
+    if isinstance(birth_tick, bool) or not isinstance(birth_tick, int):
+        raise ValueError(f"birth_tick must be an int, got {birth_tick!r}")
+    birth = birth_tick
     now = _require_tick(tick)
     tpd = validate_ticks_per_day(ticks_per_day)
     if birth > now:

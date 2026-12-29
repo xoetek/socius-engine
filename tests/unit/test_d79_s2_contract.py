@@ -309,7 +309,10 @@ def test_manifest_moves_to_pair_required_with_only_s2_hashes_changed() -> None:
         "repair_texts_sha256.mock_run",
         "behaviour_sha256",
     }
-    assert changed <= moved_prompt_hashes | moved_mock_context | moved_d93
+    # D97 additionally moves the fixture hash (demo agents gain gender/birth_tick) and the
+    # rendered day-header/AGENT-line hashes (covered by moved_mock_context above).
+    moved_d97 = {"fixture_sha256"}
+    assert changed <= moved_prompt_hashes | moved_mock_context | moved_d93 | moved_d97
 
 
 def test_d72_mock_s2_context_contains_kind_semantics() -> None:

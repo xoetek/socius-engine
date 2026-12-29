@@ -145,7 +145,7 @@ async def test_first_tick_defaults_missing_needs_to_050(seeded, tmp_path):
     assert report.graph_version_after == 4  # 1 S1 commit + 3 character commits
     assert engine.character_errors == []
     # D45-T3: the persisted needs render in the AGENT line after the existing fields.
-    assert agent_line.endswith("|social=0.47|purpose=0.48")
+    assert agent_line.endswith("|social=0.47|purpose=0.48|plec=male|wiek=42l|etap=adult")
     for agent in AGENTS:
         props = await _agent_props(seeded, agent)
         # Missing needs default to 0.5, then decay: social -0.03, purpose -0.02.

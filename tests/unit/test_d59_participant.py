@@ -149,9 +149,18 @@ def test_private_visibility_model_guard_requires_owner_id() -> None:
         Agent(
             key="kael",
             name="Kael",
+            gender="female",
+            birth_tick=0,
             visibility=Visibility.PRIVATE,
         )
-    agent = Agent(key="kael", name="Kael", visibility=Visibility.PRIVATE, owner_id="barris")
+    agent = Agent(
+        key="kael",
+        name="Kael",
+        gender="female",
+        birth_tick=0,
+        visibility=Visibility.PRIVATE,
+        owner_id="barris",
+    )
     assert agent.owner_id == "barris"
 
 

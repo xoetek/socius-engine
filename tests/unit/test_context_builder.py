@@ -96,7 +96,7 @@ def test_render_is_deterministic():
 def test_sections_and_provenance():
     text = _build(3200).text
     assert text.startswith("SIM t=10")
-    assert text.splitlines()[1] == "DZIEN 1 | faza=wieczor"
+    assert text.splitlines()[1] == "DZIEN 1 | faza=wieczor | godzina=12 | noc=nie"
     assert "AGENT a:kael (Kael)" in text
     assert "ZADANIE t_seed_debt" in text
     assert "PRAWDA" in text
@@ -364,8 +364,8 @@ def test_missing_root_fails_closed_no_node_lines():
     # D44-T1: the DZIEN day/phase header is still rendered (a header line, not a node leak).
     lines = built.text.splitlines()
     assert lines[0] == "SIM t=5 d=2 mode=S1"
-    assert lines[1] == "DZIEN 1 | faza=poludnie"
-    assert built.sections["AGENT"] == ("DZIEN 1 | faza=poludnie",)
+    assert lines[1] == "DZIEN 1 | faza=poludnie | godzina=6 | noc=nie"
+    assert built.sections["AGENT"] == ("DZIEN 1 | faza=poludnie | godzina=6 | noc=nie",)
     assert not any(
         line.startswith("AGENT ")
         or line.startswith(("FAKT ", "ITEM ", "MIEJSCE ", "ZDARZ ", "KRAW "))
@@ -546,13 +546,13 @@ def test_fact_sections_follow_admission_not_truth():
 @pytest.mark.parametrize(
     "tick,expected",
     [
-        (0, "DZIEN 1 | faza=rano"),
-        (4, "DZIEN 1 | faza=rano"),
-        (5, "DZIEN 1 | faza=poludnie"),
-        (19, "DZIEN 1 | faza=noc"),
-        (20, "DZIEN 2 | faza=rano"),
-        (39, "DZIEN 2 | faza=noc"),
-        (40, "DZIEN 3 | faza=rano"),
+        (0, "DZIEN 1 | faza=rano | godzina=0 | noc=tak"),
+        (4, "DZIEN 1 | faza=rano | godzina=4 | noc=tak"),
+        (5, "DZIEN 1 | faza=poludnie | godzina=6 | noc=nie"),
+        (19, "DZIEN 1 | faza=noc | godzina=22 | noc=tak"),
+        (20, "DZIEN 2 | faza=rano | godzina=0 | noc=tak"),
+        (39, "DZIEN 2 | faza=noc | godzina=22 | noc=tak"),
+        (40, "DZIEN 3 | faza=rano | godzina=0 | noc=tak"),
     ],
 )
 def test_dzien_line_is_second_header_at_day_phase_boundaries(tick: int, expected: str):
@@ -575,8 +575,8 @@ def test_dzien_line_is_mandatory_core_and_survives_tiny_budget():
     lines = built.text.splitlines()
     assert built.truncated is True
     assert lines[0] == "SIM t=10 d=2 mode=S1"
-    assert lines[1] == "DZIEN 1 | faza=wieczor"
-    assert built.sections["AGENT"][0] == "DZIEN 1 | faza=wieczor"
+    assert lines[1] == "DZIEN 1 | faza=wieczor | godzina=12 | noc=nie"
+    assert built.sections["AGENT"][0] == "DZIEN 1 | faza=wieczor | godzina=12 | noc=nie"
 
 
 def _rich_context() -> tuple[GraphContext, list[dict[str, object]]]:
@@ -660,7 +660,7 @@ def test_every_rendered_line_prefix_is_allowlisted():
     assert "DALSZE" in prefixes and "KRAWEDZIE" in prefixes
 
 
-def test_d96_day_header_stays_day_and_phase_only():
+def test_d96_day_header_adds_hour_and_night_only():
     from socius_engine.api import ClockConfig, clock_for
 
     tick = 80  # year 2, day 5, spring, morning at 20 ticks/day and days_per_year=4
@@ -675,6 +675,6 @@ def test_d96_day_header_stays_day_and_phase_only():
     ctx = _graph(n_nodes=0).model_copy(update={"tick": tick})
     built = ContextBuilder(budget_tokens=1200).build(ctx, agent_key="kael")
     lines = built.text.splitlines()
-    assert lines[1] == "DZIEN 5 | faza=rano"
+    assert lines[1] == "DZIEN 5 | faza=rano | godzina=0 | noc=tak"
     assert "wiosna" not in built.text
     assert "rok" not in built.text.lower()

@@ -1,0 +1,26 @@
+{
+  "activation_count": 2,
+  "changed_fields": [],
+  "changed_hashes": [
+    "fixture_sha256",
+    "mock_context_sha256.repeat_turn_0",
+    "mock_context_sha256.repeat_turn_1",
+    "mock_context_sha256.repeat_turn_1_repair",
+    "mock_context_sha256.s2_turn_0",
+    "mock_context_sha256.turn_0",
+    "mock_context_sha256.turn_0_repair"
+  ],
+  "digest_changed": false,
+  "dispatch_changed": false,
+  "manifest_pair": {
+    "base_manifest_sha256": "2b5d78bd252f27b786c699a0693fe260a52238499c128eca556faf5c6839fc0e",
+    "hashes_equal": false,
+    "new_manifest_sha256": "763280c8f2c55aded640ce607165f7053ebc66237568f988363b73529ee84b29"
+  },
+  "measurement_gate": false,
+  "pair_required": true,
+  "reasons": [
+    "manifest_hash_changed"
+  ],
+  "verdict": "pair_required"
+}
