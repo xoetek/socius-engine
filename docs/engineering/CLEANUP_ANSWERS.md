@@ -12,7 +12,7 @@ Worktree: .worktrees/chore-d97
 Branch: chore/d97
 Branch base: main @ 4bd2243 (after `git merge main` -> Already up to date.; contains main 4bd2243)
 Cleanup commit: b504d251e138fd7c9cd3fe5d7633f7fbe89def0e (API.md/TECH_DEBT.md/archive); cleanup-D97-R1 remediation: a81ff14f0bf34a18f2713f444764b53ca636c60d; this final CLEANUP_ANSWERS.md handoff/verification commit is on chore/d97 after that
-Verdict: READY — cleanup-D97-R1 PARTIAL remediated (docs-only stale quoted audit count fixed) and re-verified on a81ff14
+Verdict note: READY — cleanup-D97-R1 PARTIAL remediated (docs-only stale quoted audit count fixed) and re-verified on a81ff14
 Benchmark: neutral — no re-stamp (docs/register/archive only)
 Waiver: none
 ```
