@@ -553,7 +553,22 @@ def test_world_at_tick_fixture_fallback_move_transit_and_arrival(replay: _Replay
 def test_society_at_tick_slices_trust_activation_speech_s2_and_tasks(replay: _Replay) -> None:
     status, at_one = replay.http.get_json("/api/society?tick=1")
     assert status == 200
-    assert set(at_one) == {"trust", "tasks", "speech", "activation", "s2"}
+    assert set(at_one) == {
+        "trust",
+        "tasks",
+        "speech",
+        "activation",
+        "s2",
+        # D96-a: the eight forwarded clock keys.
+        "day",
+        "year",
+        "day_of_year",
+        "season",
+        "holiday",
+        "phase",
+        "hour_of_day",
+        "is_night",
+    }
     # Fixture-derived trust stays at fixture values (S2 deltas are not in the trace).
     assert at_one["trust"] == {"edges": 19, "density": 0.05, "mean_degree": 0.95}
     assert at_one["activation"] == {"active_per_tick": [2, 1], "routine": [0, 0]}
@@ -989,6 +1004,15 @@ def test_live_control_pause_step_resume_stop_and_health_fields(tmp_path: Path) -
             "ticks_requested",
             "uptime_s",
             "world_day",
+            # D96-a: the eight forwarded clock keys (world_day stays as an alias of day).
+            "day",
+            "year",
+            "day_of_year",
+            "season",
+            "holiday",
+            "phase",
+            "hour_of_day",
+            "is_night",
             "trace_bytes",
             "rss_mb",
             "tokens",
@@ -1079,7 +1103,22 @@ def test_live_control_pause_step_resume_stop_and_health_fields(tmp_path: Path) -
         assert len(world["agents"]) == 20
         status, society = client.get_json("/api/society")
         assert status == 200
-        assert set(society) == {"trust", "tasks", "speech", "activation", "s2"}
+        assert set(society) == {
+            "trust",
+            "tasks",
+            "speech",
+            "activation",
+            "s2",
+            # D96-a: the eight forwarded clock keys.
+            "day",
+            "year",
+            "day_of_year",
+            "season",
+            "holiday",
+            "phase",
+            "hour_of_day",
+            "is_night",
+        }
 
         status, error = client.post_json("/api/say", {"target": "agent_0001", "message": "Cześć"})
         assert status == 409

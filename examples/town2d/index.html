@@ -21,7 +21,7 @@
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body {
-    background: var(--bg);
+    background: var(--sky, var(--bg));
     color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: 14px;
@@ -36,7 +36,8 @@
     align-items: center;
     gap: 0.5rem 1rem;
     padding: 0.55rem 0.85rem;
-    background: var(--panel);
+    background: linear-gradient(var(--holiday-tint, rgba(0, 0, 0, 0)), var(--holiday-tint, rgba(0, 0, 0, 0))),
+      linear-gradient(var(--panel-tint, rgba(0, 0, 0, 0)), var(--panel-tint, rgba(0, 0, 0, 0))), var(--panel);
     border-bottom: 1px solid var(--line);
   }
   header h1 {
@@ -185,7 +186,8 @@
     max-width: 46vw;
     display: flex;
     flex-direction: column;
-    background: var(--panel);
+    background: linear-gradient(var(--holiday-tint, rgba(0, 0, 0, 0)), var(--holiday-tint, rgba(0, 0, 0, 0))),
+      linear-gradient(var(--panel-tint, rgba(0, 0, 0, 0)), var(--panel-tint, rgba(0, 0, 0, 0))), var(--panel);
     border-left: 1px solid var(--line);
     min-height: 0;
     overflow-y: auto;
@@ -411,6 +413,7 @@
 <header>
   <h1>SOCIUS Town 2D</h1>
   <span class="pill">tick <b id="tickVal">–</b></span>
+  <span class="pill">clock <b id="clockVal">–</b></span>
   <span class="pill">mode <b id="modeVal">–</b></span>
   <span class="pill">world <b id="worldVal">–</b></span>
   <span class="pill">active <b id="activeVal">–</b></span>
@@ -588,8 +591,183 @@
     convHtml: "",
     convInitialized: false,
     lastConvTick: null,
-    convScrollIgnoreUntil: 0
+    convScrollIgnoreUntil: 0,
+    // D96-a: clock-driven theme state (pure function of the forwarded clock)
+    theme: null,
+    clock: null
   };
+
+  // -- D96-a: clock theme (pure function of the forwarded clock) --------------
+
+  var THEME_SEASONS = {
+    wiosna: {
+      sky: "#0f1e19",
+      ground: "rgba(72, 158, 104, 0.22)",
+      accent: "#6ad693",
+      decoration: "blossom",
+      panelTint: "rgba(72, 158, 104, 0.10)",
+      glyph: "#f4a7c3"
+    },
+    lato: {
+      sky: "#141b1d",
+      ground: "rgba(230, 184, 76, 0.20)",
+      accent: "#ffd166",
+      decoration: "sun",
+      panelTint: "rgba(230, 184, 76, 0.10)",
+      glyph: "#ffe08a"
+    },
+    jesien: {
+      sky: "#1b1410",
+      ground: "rgba(201, 112, 46, 0.22)",
+      accent: "#e58b3c",
+      decoration: "leaves",
+      panelTint: "rgba(201, 112, 46, 0.10)",
+      glyph: "#e58b3c"
+    },
+    zima: {
+      sky: "#0f1722",
+      ground: "rgba(196, 219, 241, 0.22)",
+      accent: "#a9cff2",
+      decoration: "snow",
+      panelTint: "rgba(196, 219, 241, 0.10)",
+      glyph: "#eaf4ff"
+    }
+  };
+  var THEME_DEFAULT = {
+    sky: "#0d1219",
+    ground: "rgba(0, 0, 0, 0)",
+    accent: "#4aa3ff",
+    decoration: "none",
+    panelTint: "rgba(0, 0, 0, 0)",
+    glyph: "#8fa0b3"
+  };
+  var HOLIDAY_THEMES = {
+    boze_narodzenie: {
+      decoration: "tree_lights",
+      tint: "rgba(255, 199, 84, 0.12)"
+    }
+  };
+  var HOLIDAY_DEFAULT = {
+    decoration: "lights",
+    tint: "rgba(255, 199, 84, 0.10)"
+  };
+  var LAMP_COLOR = "#ffd166";
+  var LAMP_CORE = "#fff3c4";
+
+  // D96-a-D3: pure function of the clock only — no Math.random, no Date.now, no state reads.
+  function themeForClock(clock) {
+    var c = clock && typeof clock === "object" ? clock : {};
+    var season = typeof c.season === "string" &&
+      Object.prototype.hasOwnProperty.call(THEME_SEASONS, c.season) ? c.season : null;
+    var base = season ? THEME_SEASONS[season] : THEME_DEFAULT;
+    var holiday = typeof c.holiday === "string" && c.holiday ? c.holiday : null;
+    var holidaySpec = holiday
+      ? (Object.prototype.hasOwnProperty.call(HOLIDAY_THEMES, holiday)
+        ? HOLIDAY_THEMES[holiday] : HOLIDAY_DEFAULT)
+      : null;
+    var hour = typeof c.hour_of_day === "number" && isFinite(c.hour_of_day)
+      ? Math.max(0, Math.min(23, Math.round(c.hour_of_day)))
+      : null;
+    var isNightFlag = c.is_night === true;
+    var deepNight = hour != null && (hour >= 23 || hour <= 4);
+    var nightAlpha = isNightFlag ? (deepNight ? 0.46 : 0.36) : 0;
+    var lampIntensity = isNightFlag ? (deepNight ? 1 : 0.75) : 0;
+    return {
+      key: (season || "default") + ":" + (isNightFlag ? "night" : "day") + ":" +
+        (holiday || "none") + ":" + (hour == null ? "na" : String(hour)),
+      day: typeof c.day === "number" && isFinite(c.day) ? c.day : null,
+      year: typeof c.year === "number" && isFinite(c.year) ? c.year : null,
+      season: season || "default",
+      holiday: holiday,
+      phase: typeof c.phase === "string" && c.phase ? c.phase : null,
+      hour_of_day: hour,
+      is_night: isNightFlag,
+      nightAlpha: nightAlpha,
+      nightOverlay: "rgba(4, 8, 20, " + nightAlpha.toFixed(2) + ")",
+      lampIntensity: lampIntensity,
+      decoration: season ? base.decoration : "none",
+      seasonDecoration: base.decoration,
+      holidayDecoration: holidaySpec ? holidaySpec.decoration : null,
+      sky: base.sky,
+      ground: base.ground,
+      accent: base.accent,
+      panelTint: base.panelTint,
+      holidayTint: holidaySpec ? holidaySpec.tint : "rgba(0, 0, 0, 0)",
+      glyph: base.glyph
+    };
+  }
+
+  function clockFromPayload(payload) {
+    if (!payload || typeof payload !== "object") return null;
+    if (typeof payload.day !== "number" || !isFinite(payload.day) || payload.day <= 0) return null;
+    return {
+      day: payload.day,
+      year: typeof payload.year === "number" && isFinite(payload.year) ? payload.year : null,
+      day_of_year: typeof payload.day_of_year === "number" && isFinite(payload.day_of_year)
+        ? payload.day_of_year : null,
+      season: typeof payload.season === "string" && payload.season ? payload.season : null,
+      holiday: typeof payload.holiday === "string" && payload.holiday ? payload.holiday : null,
+      phase: typeof payload.phase === "string" && payload.phase ? payload.phase : null,
+      hour_of_day: typeof payload.hour_of_day === "number" && isFinite(payload.hour_of_day)
+        ? payload.hour_of_day : null,
+      is_night: payload.is_night === true
+    };
+  }
+
+  // D96-a-D4: the viewed tick's forwarded clock is the single source of truth; a payload's
+  // clock is only read when that payload is for the viewed tick (no future-tick leakage).
+  function clockForViewed() {
+    var viewed = viewedTickNumber();
+    var row = rowAtViewed();
+    if (row && typeof row.tick === "number" && row.tick === viewed) {
+      var fromRow = clockFromPayload(row);
+      if (fromRow) return fromRow;
+    }
+    if (state.world && typeof state.world.tick === "number" && state.world.tick === viewed) {
+      var fromWorld = clockFromPayload(state.world);
+      if (fromWorld) return fromWorld;
+    }
+    if (state.uiMode !== "scrub" && state.health &&
+        typeof state.health.tick === "number" && state.health.tick === viewed) {
+      var fromHealth = clockFromPayload(state.health);
+      if (fromHealth) return fromHealth;
+    }
+    return null;
+  }
+
+  function applyTheme(clock) {
+    var theme = themeForClock(clock);
+    state.theme = theme;
+    state.clock = clock;
+    var root = typeof document !== "undefined" ? document.documentElement : null;
+    if (root && root.style && typeof root.style.setProperty === "function") {
+      root.style.setProperty("--sky", theme.sky);
+      root.style.setProperty("--ground", theme.ground);
+      root.style.setProperty("--panel-tint", theme.panelTint);
+      root.style.setProperty("--holiday-tint", theme.holidayTint);
+      root.style.setProperty("--night-overlay", theme.nightOverlay);
+      root.style.setProperty("--season-accent", theme.accent);
+    }
+    return theme;
+  }
+
+  function currentTheme() {
+    return state.theme || themeForClock(null);
+  }
+
+  function clockSummary(clock) {
+    if (!clock || typeof clock.day !== "number") return "–";
+    var text = "day " + clock.day;
+    if (clock.year != null) text += " · y" + clock.year;
+    if (clock.hour_of_day != null) {
+      var hh = Math.round(clock.hour_of_day);
+      text += " · " + (hh < 10 ? "0" : "") + hh + ":00";
+    }
+    if (clock.season) text += " · " + clock.season;
+    if (clock.is_night) text += " · night";
+    if (clock.holiday) text += " · " + clock.holiday;
+    return text;
+  }
 
   function esc(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
@@ -2135,7 +2313,139 @@
     ctx.restore();
   }
 
-  function drawRooms(model) {
+  // -- D96-a: theme draw hooks (season layer, holiday layer, lamps, night overlay) -----
+
+  function drawSeasonLayer(model, theme) {
+    if (!theme || theme.seasonDecoration === "none") return;
+    var plot = model.plot;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    if (theme.seasonDecoration === "snow") {
+      ctx.fillStyle = theme.glyph;
+      ctx.globalAlpha = 0.55;
+      for (var i = 0; i < 40; i++) {
+        var sx = plot.x + (((i * 41 + 17) % 101) / 101) * plot.w;
+        var sy = plot.y + (((i * 59 + 11) % 97) / 97) * plot.h;
+        var sr = 1.2 + (i % 3) * 0.7;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Bare winter trees along the bottom edge (deterministic positions).
+      ctx.strokeStyle = "#9fb4cc";
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 1.5;
+      for (var t = 0; t < 4; t++) {
+        var tx = plot.x + 26 + t * Math.max(40, (plot.w - 52) / 4);
+        var ty = plot.y + plot.h - 14;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(tx, ty - 18);
+        ctx.moveTo(tx, ty - 10);
+        ctx.lineTo(tx - 6, ty - 17);
+        ctx.moveTo(tx, ty - 13);
+        ctx.lineTo(tx + 6, ty - 20);
+        ctx.stroke();
+      }
+    } else if (theme.seasonDecoration === "blossom") {
+      ctx.fillStyle = theme.glyph;
+      ctx.globalAlpha = 0.5;
+      for (var b = 0; b < 26; b++) {
+        var bx = plot.x + (((b * 47 + 9) % 103) / 103) * plot.w;
+        var by = plot.y + (((b * 61 + 5) % 89) / 89) * plot.h;
+        ctx.beginPath();
+        ctx.arc(bx, by, 1.6 + (b % 2) * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (theme.seasonDecoration === "leaves") {
+      ctx.fillStyle = theme.glyph;
+      ctx.globalAlpha = 0.5;
+      for (var l = 0; l < 24; l++) {
+        var lx = plot.x + (((l * 43 + 7) % 97) / 97) * plot.w;
+        var ly = plot.y + (((l * 67 + 19) % 101) / 101) * plot.h;
+        ctx.fillRect(lx, ly, 3 + (l % 2), 2);
+      }
+    } else if (theme.seasonDecoration === "sun") {
+      var cx = plot.x + plot.w - 34;
+      var cy = plot.y + 30;
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = theme.glyph;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = theme.glyph;
+      ctx.lineWidth = 2;
+      for (var r = 0; r < 8; r++) {
+        var ang = (r * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * 14, cy + Math.sin(ang) * 14);
+        ctx.lineTo(cx + Math.cos(ang) * 19, cy + Math.sin(ang) * 19);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawHolidayLayer(model, theme) {
+    if (!theme || !theme.holidayDecoration) return;
+    var plot = model.plot;
+    var lightColors = ["#ffd166", "#ff6b6b", "#7fd4ff", "#9be7bf"];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    if (theme.holidayDecoration === "tree_lights") {
+      // A small decorated tree in the gap at the plot centre (drawn before agents/labels).
+      var cx = plot.x + plot.w / 2;
+      var baseY = plot.y + plot.h / 2 + 10;
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = "#2f7d4f";
+      for (var tier = 0; tier < 3; tier++) {
+        var half = 8 - tier * 1.6;
+        var top = baseY - 16 - tier * 5;
+        ctx.beginPath();
+        ctx.moveTo(cx, top - 8);
+        ctx.lineTo(cx - half, top + 2);
+        ctx.lineTo(cx + half, top + 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = "#7a5230";
+      ctx.fillRect(cx - 2, baseY, 4, 5);
+      for (var li = 0; li < 8; li++) {
+        ctx.fillStyle = lightColors[li % lightColors.length];
+        var lx = cx - 6 + (li % 4) * 3.5;
+        var ly = baseY - 15 + Math.floor(li / 4) * 6;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Festive light dots along the plot frame (deterministic, tiny, no text).
+    var step = 28;
+    var count = Math.max(1, Math.floor(plot.w / step));
+    for (var i = 0; i < count; i++) {
+      ctx.fillStyle = lightColors[i % lightColors.length];
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(plot.x + 14 + i * step, plot.y + plot.h - 4, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawNightOverlay(theme, laneH) {
+    if (!theme || !(theme.nightAlpha > 0)) return;
+    ctx.save();
+    ctx.fillStyle = theme.nightOverlay;
+    ctx.fillRect(0, laneH, viewW, Math.max(0, viewH - laneH));
+    ctx.restore();
+  }
+
+  function drawRooms(model, theme) {
+    var lamp = theme && theme.lampIntensity > 0 ? theme.lampIntensity : 0;
     model.roomRects.forEach(function (rect, key) {
       if (rect.unplaced) {
         roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 8);
@@ -2150,10 +2460,14 @@
       roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 10);
       ctx.fillStyle = "rgba(24, 33, 47, 0.94)";
       ctx.fill();
+      if (theme && theme.ground && theme.ground !== "rgba(0, 0, 0, 0)") {
+        ctx.fillStyle = theme.ground;
+        ctx.fill();
+      }
       ctx.strokeStyle = state.worldError ? "rgba(255, 77, 79, 0.55)" : "#3d5272";
       ctx.lineWidth = 1.5;
       ctx.stroke();
-      var maxW = Math.max(20, rect.w - 16);
+      var maxW = Math.max(20, rect.w - 16 - (lamp > 0 ? 14 : 0));
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
       ctx.font = "600 12px system-ui, sans-serif";
@@ -2163,11 +2477,29 @@
       ctx.fillStyle = "#93a6bd";
       var region = (loc.kind || "location") + (loc.region ? " · " + loc.region : "");
       ctx.fillText(trimTextToWidth(region, maxW), rect.x + 8, rect.y + 21);
+      if (lamp > 0) {
+        // D96-a: lamp glyph in the room's top-right corner, intensity from theme lampIntensity.
+        var lx = rect.x + rect.w - 11;
+        var ly = rect.y + 12;
+        ctx.save();
+        ctx.globalAlpha = 0.3 * lamp;
+        ctx.fillStyle = LAMP_COLOR;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 9 + 4 * lamp, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 0.95 * lamp;
+        ctx.fillStyle = LAMP_CORE;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     });
   }
 
-  function drawAgents(model) {
+  function drawAgents(model, theme) {
     var half = AGENT_SIZE / 2;
+    var lamp = theme && theme.lampIntensity > 0 ? theme.lampIntensity : 0;
     var labels = placeAgentLabels(model);
     var hit = new Map();
     for (var h = 0; h < model.positions.length; h++) {
@@ -2198,6 +2530,15 @@
       var isSelected = state.selected === pos.key;
       var dimOthers = !!state.selected;
       ctx.save();
+      if (lamp > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.16 * lamp;
+        ctx.fillStyle = LAMP_COLOR;
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, half + 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       if (dimOthers && !isSelected) ctx.globalAlpha = 0.38;
       var stateName = String(info.cognitive_state || "UNKNOWN").toUpperCase();
       var color = cognitiveColor(stateName);
@@ -2405,6 +2746,7 @@
     ctx.restore();
 
     // Plot area is clipped below the bubble lane so nothing can cover the lane.
+    var theme = currentTheme();
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, laneH, viewW, viewH - laneH);
@@ -2419,10 +2761,13 @@
 
     if (model.hasWorld) {
       drawRoutes(model, now);
-      drawRooms(model);
-      drawAgents(model);
+      drawRooms(model, theme);
+      drawSeasonLayer(model, theme);
+      drawHolidayLayer(model, theme);
+      drawAgents(model, theme);
     } else {
       // World unavailable: feed-only agent grid (still zoomable/pannable).
+      drawSeasonLayer(model, theme);
       if (state.agents.size === 0) {
         ctx.save();
         ctx.font = "600 13px system-ui, sans-serif";
@@ -2432,7 +2777,7 @@
         ctx.fillText("Waiting for world or feed data…", plot.x + plot.w / 2, plot.y + plot.h / 2);
         ctx.restore();
       } else {
-        drawAgents(model);
+        drawAgents(model, theme);
       }
     }
     ctx.restore();
@@ -2458,6 +2803,9 @@
       ctx.fillText("world unavailable: " + state.worldError, 10, viewH - 6);
       ctx.restore();
     }
+
+    // D96-a night overlay pass at the end of the draw loop (below the reading lane).
+    drawNightOverlay(theme, laneH);
 
     drawBubbleLane();
     requestAnimationFrame(draw);
@@ -2742,11 +3090,14 @@
   function updateUI() {
     var viewed = viewedTickNumber();
     var row = rowAtViewed();
+    var clock = clockForViewed();
+    applyTheme(clock);
     var dayText = String(viewed);
-    if (row && row.ticks_per_day != null) {
-      dayText += " (day " + (Math.floor(viewed / Math.max(1, row.ticks_per_day)) + 1) + ")";
+    if (clock && typeof clock.day === "number" && clock.day > 0) {
+      dayText += " (day " + clock.day + ")";
     }
     document.getElementById("tickVal").textContent = dayText;
+    document.getElementById("clockVal").textContent = clockSummary(clock);
     document.getElementById("modeVal").textContent =
       state.healthError ? "offline" : (state.health.mode || "?");
     document.getElementById("worldVal").textContent =

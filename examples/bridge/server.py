@@ -46,6 +46,8 @@ from urllib.parse import parse_qs, unquote, urlparse
 from neo4j import READ_ACCESS, GraphDatabase
 
 from socius_engine.api import (
+    ClockConfig,
+    ClockView,
     DriverLock,
     DriverLockError,
     SessionError,
@@ -53,6 +55,7 @@ from socius_engine.api import (
     TraceCursor,
     TraceView,
     TraceViewError,
+    clock_for,
     create_engine,
     seed_world,
     session_trace_path,
@@ -80,6 +83,79 @@ WORLD_CACHE_TTL_SECONDS = 0.5
 
 TASK_STATUSES = ("open", "in_progress", "blocked", "done", "failed", "cancelled")
 TOKENS_COUNTED_SCOPE = "s1"
+
+# D96-a: the eight read-only D96 clock values forwarded on every per-tick payload. The order is
+# the ``ClockView`` field order (``socius_engine.domain.day_clock``).
+CLOCK_FIELDS = (
+    "day",
+    "year",
+    "day_of_year",
+    "season",
+    "holiday",
+    "phase",
+    "hour_of_day",
+    "is_night",
+)
+# D96-a: no tick available yet (empty trace -> tick = -1): every clock value is zero/empty so the
+# payload keeps a stable shape and the views fall back to their default theme.
+EMPTY_CLOCK: dict[str, Any] = {
+    "day": 0,
+    "year": 0,
+    "day_of_year": 0,
+    "season": "",
+    "holiday": None,
+    "phase": "",
+    "hour_of_day": 0,
+    "is_night": False,
+}
+
+
+def _clock_config_from_settings(settings: Settings) -> ClockConfig:
+    """Resolve the session clock config from settings (D96-a replay/fallback authority)."""
+    return ClockConfig(
+        ticks_per_day=int(settings.ticks_per_day),
+        days_per_year=int(settings.days_per_year),
+        night_start_hour=int(settings.night_start_hour),
+        night_end_hour=int(settings.night_end_hour),
+    )
+
+
+def _clock_payload(clock: ClockView) -> dict[str, Any]:
+    """Serialise one derived :class:`ClockView` into the forwarded clock keys."""
+    return {
+        "day": clock.day,
+        "year": clock.year,
+        "day_of_year": clock.day_of_year,
+        "season": clock.season,
+        "holiday": clock.holiday,
+        "phase": clock.phase,
+        "hour_of_day": clock.hour_of_day,
+        "is_night": clock.is_night,
+    }
+
+
+def _report_carries_clock(report: TickReport) -> bool:
+    """True when the trace row itself carries usable D96 clock keys (D96+ trace rows).
+
+    Pre-D96 rows have no clock keys in their JSON, so ``TickReport.model_validate`` fills model
+    defaults and ``model_fields_set`` lacks them; those rows are re-derived with ``clock_for``.
+    A row whose carried ``day`` disagrees with its own tick and ``ticks_per_day`` (a stale
+    default dump, never an engine-derived row) also falls back to ``clock_for``.
+    """
+    fields = report.model_fields_set
+    if not all(field in fields for field in CLOCK_FIELDS):
+        return False
+    ticks_per_day = report.ticks_per_day
+    if isinstance(ticks_per_day, bool) or not isinstance(ticks_per_day, int) or ticks_per_day <= 0:
+        return False
+    return report.day == report.tick_id // ticks_per_day + 1
+
+
+def _find_report(reports: list[TickReport], tick: int) -> TickReport | None:
+    for report in reports:
+        if int(report.tick_id) == tick:
+            return report
+    return None
 
 
 def _process_rss_mb() -> float | None:
@@ -1105,7 +1181,12 @@ class DemoBridge:
         self._started_monotonic = time.monotonic()
         self._fixture = fixture
         self._agent_names = {item.key: item.name for item in fixture.agents}
-        self._view = TraceView(self.trace_path, session_id=session_id)
+        # D96-a: one clock authority per session. Live mode replaces it with
+        # ``engine.clock_config`` in ``attach_engine``; replay keeps the settings-derived config.
+        self._clock_config = _clock_config_from_settings(settings)
+        self._view = TraceView(
+            self.trace_path, session_id=session_id, clock_config=self._clock_config
+        )
         self._view_lock = threading.Lock()
         # D88-a: live rewind saves the D55 session bundle beside the trace (refreshed on every
         # rewind) and replays from it in-process.
@@ -1137,6 +1218,18 @@ class DemoBridge:
     def attach_engine(self, engine: SociusEngine, loop: asyncio.AbstractEventLoop) -> None:
         self._engine = engine
         self._loop = loop
+        # D96-a-D2: the live clock authority is the engine's resolved ClockConfig; wire it into
+        # the trace view too so ``world_state()`` stops defaulting to the built-in calendar.
+        engine_clock = getattr(engine, "clock_config", None)
+        if isinstance(engine_clock, ClockConfig) and engine_clock != self._clock_config:
+            with self._view_lock:
+                self._view.close()
+                self._view = TraceView(
+                    self.trace_path,
+                    session_id=self.session_id,
+                    clock_config=engine_clock,
+                )
+            self._clock_config = engine_clock
 
     def begin_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         """Initialise the live control state on the loop thread (called by the stepping loop)."""
@@ -1202,6 +1295,35 @@ class DemoBridge:
             return engine_tpd
         return int(self.settings.ticks_per_day)
 
+    @property
+    def clock_config(self) -> ClockConfig:
+        """The one ClockConfig resolved for this session (D96-a-D2)."""
+        return self._clock_config
+
+    def _report_at(self, tick: int) -> TickReport | None:
+        if tick < 0:
+            return None
+        with self._view_lock:
+            page = self._view.read_after(TraceCursor(self.session_id, tick - 1), limit=1)
+        if page.rows and int(page.rows[0].tick_id) == tick:
+            return page.rows[0]
+        return None
+
+    def _clock_for_tick(self, tick: int, report: TickReport | None = None) -> dict[str, Any]:
+        """Forwarded clock for ``tick`` (D96-a-D2).
+
+        The row's own engine-derived fields win when the trace row carries them; otherwise
+        (pre-D96 rows) derive with ``clock_for(tick, clock_config)``. No tick (``tick < 0``)
+        yields the zero/empty clock.
+        """
+        if tick < 0:
+            return dict(EMPTY_CLOCK)
+        if report is None:
+            report = self._report_at(tick)
+        if report is not None and _report_carries_clock(report):
+            return {field: getattr(report, field) for field in CLOCK_FIELDS}
+        return _clock_payload(clock_for(tick, self._clock_config))
+
     def _trace_bytes(self) -> int:
         try:
             return int(self.trace_path.stat().st_size)
@@ -1246,8 +1368,7 @@ class DemoBridge:
 
     def health(self) -> dict[str, Any]:
         tick = self._current_tick()
-        ticks_per_day = self.ticks_per_day
-        world_day = tick // ticks_per_day + 1 if tick >= 0 else 0
+        clock = self._clock_for_tick(tick)
         payload: dict[str, Any] = {
             "ok": True,
             "mode": self.mode,
@@ -1258,7 +1379,9 @@ class DemoBridge:
         payload.update(
             {
                 "uptime_s": round(max(0.0, time.monotonic() - self._started_monotonic), 3),
-                "world_day": world_day,
+                # D96-a: ``world_day`` stays as a compatibility alias of the forwarded clock day.
+                "world_day": clock["day"],
+                **clock,
                 "trace_bytes": self._trace_bytes(),
                 "rss_mb": _process_rss_mb(),
                 "tokens": self._token_counter.total,
@@ -1311,6 +1434,7 @@ class DemoBridge:
             "status": report.status,
             "degraded": report.degraded,
             "ticks_per_day": report.ticks_per_day,
+            **self._clock_for_tick(int(report.tick_id), report),
             "active": report.cognitive_active,
             "deferred": report.deferred_turns,
             "duration_ms": report.tick_duration_ms,
@@ -1327,6 +1451,7 @@ class DemoBridge:
     def world(self, tick: int | None = None) -> dict[str, Any]:
         if tick is None:
             snapshot = self._world.get(self._current_tick())
+            clock = self._clock_for_tick(int(snapshot["tick"]))
             return {
                 "world_source": snapshot["world_source"],
                 "tick": snapshot["tick"],
@@ -1335,8 +1460,11 @@ class DemoBridge:
                 "agents": snapshot["agents"],
                 "knows": snapshot["knows"],
                 "layout": snapshot["layout"],
+                **clock,
             }
-        snapshot = self._world.get_at(tick, self._all_reports())
+        reports = self._all_reports()
+        snapshot = self._world.get_at(tick, reports)
+        clock = self._clock_for_tick(tick, _find_report(reports, tick))
         payload: dict[str, Any] = {
             "world_source": snapshot["world_source"],
             "tick": snapshot["tick"],
@@ -1346,6 +1474,7 @@ class DemoBridge:
             "knows": snapshot["knows"],
             "layout": snapshot["layout"],
             "world_approximation": snapshot["world_approximation"],
+            **clock,
         }
         if "world_approximation_detail" in snapshot:
             payload["world_approximation_detail"] = snapshot["world_approximation_detail"]
@@ -1355,9 +1484,13 @@ class DemoBridge:
         if tick is None:
             snapshot = self._world.get(self._current_tick())
             reports = self._all_reports()
+            clock = self._clock_for_tick(
+                int(snapshot["tick"]), _find_report(reports, int(snapshot["tick"]))
+            )
         else:
             reports = self._all_reports()
             snapshot = self._world.get_at(tick, reports)
+            clock = self._clock_for_tick(tick, _find_report(reports, tick))
             reports = [report for report in reports if int(report.tick_id) <= tick]
         knows = snapshot["knows"]
         node_count = len(snapshot["agents"])
@@ -1415,6 +1548,7 @@ class DemoBridge:
             "speech": speech,
             "activation": activation,
             "s2": timeline,
+            **clock,
         }
 
     def _run_on_engine(self, coro: Any) -> Any:
