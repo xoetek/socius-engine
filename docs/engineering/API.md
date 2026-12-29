@@ -361,8 +361,9 @@ Reports and read views: `TickReport` and `WorldStateSnapshot` each carry the sam
 clock fields — `day`, `year`, `day_of_year`, `season`, `holiday`, `phase`, `hour_of_day`,
 `is_night` — with legacy-safe defaults. They are observability only and excluded from
 `TickReport.deterministic_digest()`, so the digest is unchanged by the clock view; the tick
-engine populates them from `clock_for`. No prompt text changed (the rendered `DZIEN` line stays
-day + phase only). `TraceView(path, session_id=None, clock_config=None)` uses the explicit
+engine populates them from `clock_for`. The D96 clock view itself did not change prompt text; D97
+later extended the rendered `DZIEN` line with `godzina`/`noc` and added `plec`/`wiek`/`etap` to the
+`AGENT` line. `TraceView(path, session_id=None, clock_config=None)` uses the explicit
 `clock_config` when given and otherwise derives `ClockConfig(ticks_per_day=last.ticks_per_day)`
 for `world_state()`.
 
