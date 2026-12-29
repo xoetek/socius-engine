@@ -5,7 +5,65 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-29, `main` @ `ca8b0f5` (D97 + cleanup-D97 merged; pre-D98, old-age death and memory)
+## Latest survey — 2026-12-29, `main` @ `263de1c` (D98 + cleanup-D98 merged; pre-D99, romance)
+
+A focused read-only `src-surveyor` pass before **D99** (Living world roadmap #4: romance —
+attraction, courtship, partnership). No file modified. (Condensed.)
+
+- **Action surface is a closed 9-variant discriminated union** (`domain/actions.py:146-159`)
+  mirrored in six places that must move together: the action model + `AgentAction` union;
+  `domain/writes.py:24-53` `WriteActionKind`; a `graph/cypher/write/T*.cypher` template + the
+  `graph/writer.py:41-67,86-131` maps + params; `orchestrator/gatekeeper.py:180-198,456-495`
+  `_base_actions`; `orchestrator/validators.py` (`KNOWN_ACTION_TYPES:147-159`, self-target
+  `:679-693`, reference fields `:943-957`, per-action block e.g. `PAY_GOLD` `:797-833`);
+  `orchestrator/context_builder.py:1041-1131` `_affordance_lines` + `domain/prompts_pl.py:17-80`
+  (`SYSTEM_PROMPT`, `STRUCTURED_HINT_TEXT`); and `orchestrator/turn_envelope.py:44-53,66-96`
+  (`_ACTION_FIELDS`/`_TARGET_FIELD_BY_TYPE`/`_ALIASES`). Next write template id after `T28_death`:
+  **`T29_*`**.
+- **No offer/accept state exists.** D74 `PYTANIA` is a *lexical* proxy over committed speech
+  Events (`domain/questions.py:44-69`; rendered `context_builder.py:1243-1330`, window 20 ticks);
+  nothing is stored or closed. Reusable idea: derive pending state from committed Events + a
+  bounded window (same idiom as `_question_lines`/`_active_knows_trust`); not reusable: matching,
+  exclusivity, typed decline. D99 must design the handshake explicitly.
+- **`KNOWS` is the only trust/affinity carrier**: `T8_change_relation.cypher:5-14` / identical
+  `T24_relation_note.cypher:5-14` (props `since_tick`, `valid_from_tick`, `valid_to_tick`,
+  `trust` clamp ±1, `affinity` 0..1, `last_interaction_tick`, `last_reason`, `version`); no
+  version guard, deltas commute; `domain/trust.py:24-48` holds `TRUST_DEAL_FLOOR` and the delta
+  table. `HOP1_TYPES` (`prompts_pl.py:266`) is a hard retrieval boundary — a new `PARTNER` edge is
+  invisible unless listed there (and ranked in `graph/serializer.py:27-41` `TYPE_RANK` for budget
+  trimming); S1 renders KNOWS as `KRAW src|KNOWS|tgt|trust=…|aff=…`
+  (`context_builder.py:1425-1442`, explained `prompts_pl.py:43-46`).
+- **Affordances (`DOSTĘPNE`) are prompt-only guidance, not a gate.** Every hard precondition
+  lives in `SemanticValidator` + gatekeeper re-check + the Cypher template backstop (PAY_GOLD:
+  `validators.py:797-833`, `gatekeeper.py:456-495`, `T20_transfer_gold.cypher:9-13`). A
+  courtship threshold gate must be in all three layers; constants belong in `domain/trust.py`.
+- **Adult/life-stage derivation is reusable** (`day_clock.py:263-291`, `ADULT_AGE_YEARS = 16`
+  `:93`), Python (`context_builder.py:861-874`) and Cypher (`T28_death.cypher:114-121`).
+- **Refusals vs declines.** `E_*` refusals trigger repair and, unrepaired, `degraded=True`
+  (`turn.py:656,695,942,1014`; harness metrics by code `benchmarks/harness/metrics.py:463-560`).
+  A **declined proposal must not be an `E_*`** — record it as a committed Event (normal
+  template) and/or digest-excluded diagnostics (`TurnDiagnostics` is excluded by construction,
+  `domain/decision.py:668-670`); `TickReport` top-level fields move the digest unless excluded.
+- **Consistency registry** (`graph/queries.py:46` loads `cypher/checks/*.cypher`; `RULES`
+  `orchestrator/consistency.py:20-39`; `INVARIANTS`/`CHECKS = C1..C18` `domain/invariants.py:164`):
+  D99 adds `C19_*.cypher` + `RULES["C19"]` + `INV-20` + `range(1,20)`. Note the D98 interaction:
+  `T28_death` keeps `KNOWS`/`CALLS`/family ties (`T28_death.cypher:12`), so a dead partner's
+  `PARTNER` edge stays open — the "one active partner" rule must be scoped to **living** partners.
+- **Manifest:** a new action variant + prompt clause moves `action_schema_sha256`,
+  `structured_hint_sha256`, `system_prompt_sha256` and `mock_context_sha256.*`
+  (`tools/prompt_manifest.py:678-696`) → `pair_required` per D70 V6. No fixture change needed
+  (`world/demo_v1.json` / `scenarios/scale-20.json` already carry `gender`/`birth_tick`;
+  `EdgeSeed` accepts arbitrary types, `domain/ontology.py:161-196`).
+- **Test pins that will move by design:** exact affordance strings
+  (`tests/unit/test_d52_affordances_intent.py:254,294,352,377,417`,
+  `test_d73_identity_naming.py:141,163`, `test_d93_speech_truth.py:343-344`,
+  `tests/integration/test_d52_affordances_intent.py:277`), the action-field table
+  (`tests/unit/test_d21_prompt_contract.py:28-36`), the `PAY_GOLD` hint assertion
+  (`test_d48_world_effects.py:168`), manifest key lists (`test_prompt_manifest.py:49-63,125-130`).
+  Deterministic mock/scripted adapters (`api/mock.py:33-50`,
+  `simulation/scripted_inference.py:120-158`) emit explicit action literals and stay additive-safe.
+
+## Previous survey — 2026-12-29, `main` @ `ca8b0f5` (D97 + cleanup-D97 merged; pre-D98, old-age death and memory)
 
 A focused read-only `src-surveyor` pass before **D98** (Living world roadmap #3): where agent
 status is (not) used, the engine-driven write seam, what a death must touch, and the digest /
