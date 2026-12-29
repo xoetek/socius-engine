@@ -5,7 +5,71 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-29, `main` @ `19e4a8b` (D96-a merged, cleanup skipped; pre-D97, age/gender/life stages)
+## Latest survey — 2026-12-29, `main` @ `ca8b0f5` (D97 + cleanup-D97 merged; pre-D98, old-age death and memory)
+
+A focused read-only `src-surveyor` pass before **D98** (Living world roadmap #3): where agent
+status is (not) used, the engine-driven write seam, what a death must touch, and the digest /
+fixture tripwires. No file modified. (Condensed.)
+
+- **`AgentStatus` is vocabulary only.** `ALIVE/DEAD/ABSENT` (`domain/enums.py:65-68`); only
+  `"alive"` is ever written (`graph/seed.py:67`), nothing branches on it, `ABSENT` is unused.
+  One Cypher check already understands non-alive: `C05_location_cardinality.cypher:6-7`
+  (`status <> 'alive'` ⇒ no open `LOCATED_IN`, no transit).
+- **Nothing skips a dead agent today.** `self.agents = list(agents)` is a static snapshot
+  (`orchestrator/tick_engine.py:168`); scheduler/`fail_closed_plan` (`:406-413`), routine records
+  (`tick_turns.py:242-259`), character tick and daily planner (`tick_world.py:185,312`), S2 pool
+  (`tick_engine.py:749-757` + `_s2_located_agents:101-107`), player forced wake
+  (`tick_player.py:33-71`) and `activation_signals.cypher` (no `a.status` filter) all treat every
+  agent as alive; `_agent_line` (`context_builder.py:841-879`) renders no `status`.
+- **Engine-driven write seam is established** (no new plumbing): a `ValidatedAction(kind=…)` +
+  `gatekeeper.commit_turn(strict_graph_version=False, turn_namespace=…, lease_owner=…)` — see
+  character tick (`tick_world.py:239-250`), ambient beat (`:89`), arrival pass
+  (`tick_arrivals.py:130-137`), daily planner (`tick_world.py:378`), S2 barrier
+  (`tick_lifecycle.py:52-67`). A new kind needs: `domain/writes.py:21-49` (`WriteActionKind`),
+  `writer.py:35-58` (`TEMPLATE_BY_KIND`), `_VERSION_GUARDED`/`_GUARD_BY_KIND` membership
+  (`:62-113`), a `_<kind>_params` branch + optional-param `setdefault`s (`:896-1009`),
+  `tick_constants.py:24-41` namespace/lease owner.
+- **Template numbering:** write templates run to `T27` (`T27_player_introduce.cypher`), and
+  `read/T26_speak_target_present.cypher` already exists — BACKLOG's `T26_death` would collide;
+  a new write template is **`T28_death.cypher`** (D98-D2).
+- **What a death must touch — existing idioms vs missing.** (a) `died_tick` does not exist
+  anywhere yet (`Agent.status` `domain/models.py:89`); `migrations/V002_lookup_indexes.cypher:3`
+  already indexes `a.status`. (b) Closing edges: `valid_to_tick` + `version` + `updated_tick`
+  idiom at `T19_arrive.cypher:11-15`; `OWNS` close at `T18_drop_item.cypher:11-16`; `ASSIGNED_TO`
+  in `T6_task_claim.cypher:8-10`/`T10_transfer_item.cypher:15`. (c) Journey props
+  (`moving_from`/`moving_to`/`arrival_tick`/`travel_ticks`/`moving_path`) set by
+  `T18_move.cypher:8-13`, cleared by `T19_arrive.cypher:16-17` — death must clear all five
+  (`C05:7`). (d) Event writes: node props `T2_speak.cypher:10-14`/`T17_improv_event.cypher:9-13`,
+  witness block `T2_speak.cypher:41-52`; **`EventKind` has no `death`** (`enums.py:100-110`).
+  (e) Gold is a prop (`models.py:94`, only `T20_transfer_gold.cypher:15` moves it); items via
+  `OWNS` + `owner_*`/`visibility` (`T7_item_claim.cypher:26-35`, `T18_drop_item.cypher`) — no
+  template zeroes gold or bulk-drops items today. (f) Open tasks: `ASSIGNED_TO` +
+  `Task.assignee_key` must move together (INV-10, `C08_assignment_mismatch.cypher`); no
+  reassignment/failure template exists. (g) `KNOWS`/`CALLS` must stay (memory); `activation_signals.cypher:11-14`
+  `trusted_company` silently loses a dead peer.
+- **Refusals:** closed `E_*` enum (`domain/errors.py:55-107`) — **no `E_AGENT_DEAD`** yet;
+  `E_TASK_NOT_ASSIGNED` (`:79`) exists but is unused in `src/`. Actor/target guards belong beside
+  `E_IN_TRANSIT` (`orchestrator/validators.py:626-641`, target loop `:671-706`), with a
+  commit-time backstop like the `T26_speak_target_present` guard (`writer.py:288-306`). Player
+  bindings stay (`api/engine.py:451-500`); refusal receipt precedent `reason=validation.code`
+  (`:622,820`). `at(...)` goes false automatically once `LOCATED_IN` closes
+  (`domain/conditions.py:182-184`, `T22_condition_at.cypher:4-12`) — pin it with a test.
+- **Determinism/digest tripwires:** runtime seed helpers `derive_seed(session_seed, tick, salt)` /
+  `make_rng` (`simulation/rng.py:31-53`) — D97's `_LIFECYCLE_STREAM_SALT = 0xD97` is a
+  *worldgen* fixture stream, not a runtime roll; `deterministic_digest()` (`domain/decision.py:636-716`)
+  includes `agents`/`cognitive_active`/`deferred_turns`/`activation_ratio`/`routine`/`commands`
+  and excludes clock/diagnostics/ingress fields (`:650-701`) — any new `TickReport` field must be
+  digest-excluded or it moves every recorded digest. `tests/e2e/test_determinism.py:15-32` (10-tick
+  loop, no repository ⇒ engine paths must stay no-ops without a repo) and
+  `scenarios/scale-20.json` byte identity (`tests/unit/test_d97_age_gender_lifecycle.py:148-153`,
+  `test_d56_worldgen.py:99`) are the hard tripwires.
+- **Checks:** `C01..C16` registered via a `.cypher` file in `graph/cypher/checks/` (auto-discovered
+  `graph/queries.py:42-46`), `INVARIANTS` + `CHECKS` (`domain/invariants.py:148`, currently
+  `range(1,17)`), `RULES` (`orchestrator/consistency.py:19-36`). Natural D98 checks: dead ⇔
+  `died_tick` set, `died_tick <= tick` and `>= birth_tick`, dead ⇒ no open `LOCATED_IN`/transit;
+  no open task with an open `ASSIGNED_TO` to a dead agent.
+
+## Previous survey — 2026-12-29, `main` @ `19e4a8b` (D96-a merged, cleanup skipped; pre-D97, age/gender/life stages)
 
 A focused read-only `src-surveyor` pass before **D97** (Living world roadmap #2): where an agent's
 identity is modelled/seeded, what the prompt surface renders, the circadian seam, and the
