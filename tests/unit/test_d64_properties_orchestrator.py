@@ -380,6 +380,9 @@ _KNOWN_ACTION_TYPES = (
     "PAY_GOLD",
     "IMPROVISE",
     "INTENT",
+    "PROPOSE_PARTNERSHIP",
+    "ACCEPT_PARTNERSHIP",
+    "DECLINE_PARTNERSHIP",
 )
 _ACTION_FIELD_BY_TYPE: dict[str, frozenset[str]] = {
     action_type: frozenset(action_field_names(action_type)) for action_type in _KNOWN_ACTION_TYPES
@@ -394,6 +397,9 @@ _TARGET_FIELD_BY_TYPE = {
     "BEGIN_TASK": "task_id",
     "COMPLETE_TASK": "task_id",
     "PAY_GOLD": "target_agent_id",
+    "PROPOSE_PARTNERSHIP": "target_agent_id",
+    "ACCEPT_PARTNERSHIP": "target_agent_id",
+    "DECLINE_PARTNERSHIP": "target_agent_id",
 }
 _SPEAK_TONES = ("neutral", "warm", "cold", "hostile", "pleading")
 

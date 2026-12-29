@@ -873,3 +873,84 @@ adapter computes it and would report it through `Observation.meta`/`visible_agen
 Also out of scope: geometric validation, a physics engine, rendering, mesh/collision; any change to
 route/travel-time semantics; model-emitted `target_position`; and touching the checked-in historical
 traces that already fail `socius replay`.
+
+## Courtship and partnership (D99)
+
+D99 adds a relationship layer above `KNOWS`: a symmetric **`PARTNER`** relation reached only
+through an agent-driven, two-step courtship handshake. No new external action type, no new
+`TickReport` field and no new setting: partnerships are graph edges plus committed `Event` nodes.
+
+**Three typed actions** (`domain/actions.py`, discriminated union `AgentAction`), all with a
+single `target_agent_id` (Agent-only) field and the common optional `rationale`/`dialogue`:
+
+- `PROPOSE_PARTNERSHIP { target_agent_id }` — writes a PUBLIC `courtship` proposal `Event`
+  (`T30_propose_partnership`, actor + target + co-located witnesses) and **no** `PARTNER` edge.
+- `ACCEPT_PARTNERSHIP { target_agent_id }` — accepts a pending proposal from
+  `target_agent_id`: writes the symmetric `PARTNER` edges and a `partnership` `Event` in one
+  transaction (`T29_partner`, deterministic key order, both agent versions guarded).
+- `DECLINE_PARTNERSHIP { target_agent_id }` — writes a PUBLIC `courtship_declined` `Event`
+  (`T31_decline_partnership`) and no edge. **A decline is a normal committed outcome**, never an
+  `E_*` refusal (degraded-rate and metrics stay clean); only a dead/unknown target or a missing
+  proposal refuses it.
+
+The decision envelope (`orchestrator/turn_envelope.py`) knows the three actions in
+`_ACTION_FIELDS`, `_TARGET_FIELD_BY_TYPE` and the mechanical `_ALIASES` (`PROPOSE`, `ACCEPT`,
+`DECLINE`); a missing target is never invented. The executor maps all three onto the
+`OBSERVE` `WorldCommand` channel (`orchestrator/executor.py`), so the closed `ActionType` set is
+unchanged.
+
+**Pending-proposal handshake, derived from committed Events.** There is no stored pending node
+(same idiom as the D74 question window): `open_courtship_proposal(events, actor_key=...,
+target_key=..., tick=..., window=COURTSHIP_WINDOW_TICKS)` in `domain/trust.py` returns the latest
+`courtship` `Event` from the target to the actor inside `[tick - window, tick]` that has no later
+`partnership` or `courtship_declined` `Event` between the pair (either direction). Constants in
+`domain/trust.py` (exported from `socius_engine.domain`): `COURTSHIP_WINDOW_TICKS = 20`,
+`PARTNER_MIN_AFFINITY = 0.6`, `PARTNER_MIN_TRUST = 0.1`.
+`orchestrator/context_builder.py` re-exports `COURTSHIP_WINDOW_TICKS` beside
+`QUESTION_WINDOW_TICKS` (plus the two thresholds) and uses the same helper and gate for the
+affordance line.
+
+**Eligibility gates** (`courtship_refusal` in `orchestrator/validators.py`; enforced as
+repairable refusals in `SemanticValidator`, re-checked in the gatekeeper as `TurnRejected` with
+`guard="courtship:<reason>"`, `node=<target>`, `expected="eligible"`, `actual=<reason>`, and as a
+Cypher backstop in T29/T30/T31):
+
+| Condition | Code | Reason token / hint |
+|---|---|---|
+| unknown or non-Agent target | `E_REF_UNKNOWN_AGENT` | agent repair hint + visible targets |
+| self target | `E_SELF_TARGET` | generic self-target rejection |
+| dead actor or target | `E_AGENT_DEAD` | `AGENT_DEAD_REPAIR_HINT` |
+| not co-located | `E_NOT_CO_LOCATED` | `courtship requires both agents to be at the same location` |
+| missing/invalid/future `birth_tick` | `E_COURTSHIP_INELIGIBLE` | `age` (both must be adults, age >= 16) |
+| either agent is a child | `E_COURTSHIP_INELIGIBLE` | `child` |
+| either agent partnered to a living agent | `E_COURTSHIP_INELIGIBLE` | `already_partnered` |
+| propose below affinity / trust | `E_COURTSHIP_INELIGIBLE` | `affinity` (< 0.6), `trust` (< 0.1), or `affinity+trust` |
+| accept/decline without an open proposal | `E_NO_PROPOSAL` | `NO_PROPOSAL_REPAIR_HINT` (names the courtship window) |
+
+Thresholds read the actor's active outgoing `KNOWS` edge (`affinity` default 0.5, `trust` default
+0.0 — a missing edge therefore fails both). Age uses `age_days(birth_tick, tick)` +
+`life_stage_for(...)` (`ADULT_AGE_YEARS = 16`).
+
+**Death and exclusivity (D99-D5).** `T28_death` does not close a `PARTNER` edge, so a dead
+partner's edge stays as memory and **does not block** a later living partnership; an endpoint
+missing from the snapshot cannot be proven dead and blocks conservatively. One living partner per
+living agent; there is no breakup/divorce action.
+
+**Prompt, KRAW and affordance surface.** `PARTNER` joins `HOP1_TYPES` (symmetric traversal, not in
+`DIRECTIONAL_TYPES`) and renders as a `KRAW …|PARTNER|…` line; `SYSTEM_PROMPT` lists the three
+actions with the Polish handshake clause (thresholds, 20-tick window, decline as a normal outcome,
+one living partner, dead-partner memory, no breakup), `STRUCTURED_HINT_TEXT` pins the three action
+shapes and the rule sentence, `AFFORDANCE_LEGEND` names the courtship verbs and the `PARTNER`
+relation, and `EVENT_SUMMARY_TEMPLATES` gains name-free `courtship_propose` / `courtship_accept` /
+`courtship_decline` entries. The `DOSTĘPNE` line for a co-located Agent keeps its base verbs and
+appends `PROPOSE_PARTNERSHIP` when `courtship_refusal(..., "PROPOSE_PARTNERSHIP")` is `None`,
+`ACCEPT_PARTNERSHIP`/`DECLINE_PARTNERSHIP` when a pending proposal exists and is acceptable, and
+the markers `|partner` (active tick-valid `PARTNER` edge either direction) and `|propozycja`
+(pending proposal). Affordances are advisory only: validity is enforced by validator, gatekeeper
+and template.
+
+**Consistency.** `C19_partner` (`graph/cypher/checks/C19_partner.cypher`, `INV-20`,
+`RULES["C19"]` in `orchestrator/consistency.py`) checks that every `PARTNER` edge is symmetric
+with the same `since_tick`, has `since_tick <= tick`, connects two `:Entity:Agent` nodes, and that
+at most one `PARTNER` edge per living agent leads to another living agent (dead-partner edges may
+persist).

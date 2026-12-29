@@ -1,355 +1,412 @@
 # AUDIT_ANSWERS
 
-Gate: D98
-Round: D98-R1
+Gate: D99
+Round: D99-R1
 Status: READY_FOR_AUDIT
 
-Implementer handoff for **D98** (old-age death and memory — Living world roadmap #3), worktree
-`.worktrees/d98-old-age-death`, branch `feature/d98-old-age-death`, contract root `main`
-(`Gate: D98`, `Worktree: .worktrees/d98-old-age-death`, `Branch: feature/d98-old-age-death`,
-`Lifecycle: implementing`, `ImplementerWrite: benchmarks/results`). Contract baseline is `main`
-`ca8b0f5`; local `main` at handoff is `3fd8826` (D98 promotion + VSCode worktree record, docs-only
-after `ca8b0f5`); `git merge main` from the worktree returned `Already up to date.`. Implementation
-commit is `75572f8`; the follow-up commit on this branch carries the mock re-stamp and this evidence
-file. Nothing was merged or pushed to `main`.
+Implementer handoff for **D99** (romance: attraction, courtship, partnership — Living world roadmap #4),
+worktree `.worktrees/d99-romance`, branch `feature/d99-romance`, contract root `main` (`Gate: D99`,
+`Worktree: .worktrees/d99-romance`, `Branch: feature/d99-romance`, `Lifecycle: implementing`,
+`ImplementerWrite: benchmarks/results`). Contract baseline `main` `263de1c`; local `main` at handoff is
+`9b77ace` (D99 promotion + worktree record); `git merge main` from the worktree returned `Already up to
+date.`. Implementation commit is `a87f48f5cee52ff1dfc70c8372a6a282ce9fef66`; the follow-up commit on this
+branch carries the manifest pair, recorded pair artefacts, mock re-stamp and this evidence file. Nothing
+was merged or pushed to `main`.
 
-**Subagents used.** Dispatched with `agentScope="both"`, `confirmProjectAgents=false` (trusted
-repo); no built-in `worker` or `tester` was used.
-- `impl-graph` — domain enum/error/model/writes/mortality, `T28_death.cypher`, `C17`/`C18`,
-  `activation_signals.cypher`, `writer.py` kind wiring + commit-time guard, `invariants.py`.
-- `impl-orchestrator` — `tick_deaths.py`, tick namespace constants, engine/planner/character/S2/
-  player wake/routine exclusions, validators actor/target `E_AGENT_DEAD`, `consistency.py` rules.
-- The lead implementer reviewed both diffs, fixed the `T28_death` Cypher syntax/scope issues found
-  on real Neo4j, wrote the D98 unit and integration tests, updated the existing test pins that
-  the death pass and the two new checks legitimately moved, ran the gates, ran the mock re-stamp
-  and wrote this evidence.
+**Subagents used.** Dispatched with `agentScope="both"`, `confirmProjectAgents=false` (trusted repo); no
+built-in `worker` or `tester` was used.
+- `impl-graph` — domain actions/writes/enums/errors/trust/invariants, `T29_partner.cypher`,
+  `T30_propose_partnership.cypher`, `T31_decline_partnership.cypher`, `C19_partner.cypher`,
+  `graph/writer.py` kind wiring/params/status mapping, `graph/serializer.py` `PARTNER` rank,
+  `orchestrator/consistency.py` `C19`.
+- `impl-orchestrator` — `domain/prompts_pl.py` prompt/hint/KRAW/HOP1/affordance legend/summaries,
+  `domain/__init__.py` exports, `orchestrator/turn_envelope.py`, `orchestrator/validators.py`
+  `courtship_refusal` + validator block, `orchestrator/gatekeeper.py`, `orchestrator/context_builder.py`
+  affordance/pending markers, `orchestrator/turn.py` target repair, `orchestrator/executor.py` OBSERVE
+  mapping, `docs/engineering/API.md`.
+- The lead reviewed both diffs, wrote `tests/unit/test_d99_romance.py`,
+  `tests/integration/test_d99_romance.py` and the D99/D98 writer-coverage tests in
+  `tests/unit/test_d83_writer_depth.py`, updated every moved pin, ran the gates, ran the recorded pair,
+  re-stamped the mock baselines and wrote this evidence.
 
-**D98-D2 reconciliation.** The BACKLOG row named `T26_death.cypher`, but `T26_speak_target_present`
-already occupies the read registry (`graph/cypher/read/`). The new write template is
-`T28_death.cypher` (D98-D2), registered in `TEMPLATE_BY_KIND["death"]`.
+**Scope notes / disclosed deviations.**
+- D99-D1's file list did not name `orchestrator/executor.py` or `domain/__init__.py`; both were required
+  wiring (`executor` must map the three committed actions to the closed `OBSERVE` command channel, else a
+  committed courtship turn would raise after commit; `domain/__init__.py` exports the new action models
+  and constants). No new `ActionType`, dependency, setting, migration, fixture or `T28_death` change.
+- The `DOSTĘPNE` base affordance strings stay byte-identical for contexts without a courtship state; the
+  D99-D9 listed pins in `test_d52_affordances_intent.py`, `test_d73_identity_naming.py`,
+  `test_d93_speech_truth.py`, `test_d48_world_effects.py` (`PAY_GOLD` hint line) and
+  `test_prompt_manifest.py` key lists were checked and **did not move** (all pass unchanged). The pins
+  that did move are disclosed in A4.
+- No new `TickReport` field and no digest-semantics change (D99-D7). The one pinned digest move is the
+  D64 golden trace tick 10, which is active and therefore carries the changed `prompt_hash`; disclosed in
+  A6/A7.
 
-**Design notes.**
-- **Mortality rule (D98-D3).** `old_age_death(session_seed, tick, agent_key, birth_tick, *,
-  ticks_per_day, days_per_year)` is pure, rolls only at `tick % ticks_per_day == 0`, only for
-  `life_stage_for(age_days(...)) == "elder"` (>= 55 y), and keys the uniform draw strictly on
-  `(session_seed, day, agent_key)` via `derive_seed(session_seed, day_for(tick), "death")` then
-  `rand_key(base, agent_key) / 2**64`. Hazard table (per rolled day, in years): 55-59 0.002,
-  60-64 0.005, 65-69 0.012, 70-74 0.025, 75-79 0.05, 80-84 0.10, 85+ 0.20. No other death cause.
-- **Death write location rule (D98-D4).** Current open `LOCATED_IN` location; if in transit (no
-  open stay), `moving_from` (the last known location); else the most recent closed `LOCATED_IN`
-  by `valid_to_tick DESC`. The five journey props are cleared so `C05` stays green.
-- **No `AgentStatus.ABSENT` change.** `ABSENT` remains reserved/unused; only `alive` and `dead`
-  are used.
-- **No prompt change.** `AGENT`/day header/prompt text unchanged; no `status` fragment was added;
-  the default engine death summary string is ASCII (`umiera z powodu starosci`) in
-  `writer.py`/`tick_deaths.py` so no Polish-diacritic literal was added outside `prompts_pl.py`.
+**Feature firing in the recorded sample (honest zero).** In the post arm `B_D99` (80 ticks, seed 42,
+`deepseek-flash`) the model emitted **0** `PROPOSE_PARTNERSHIP`, **0** `ACCEPT_PARTNERSHIP`, **0**
+`DECLINE_PARTNERSHIP`; base arm had **0** as well → **proposals 0, accepts 0, declines 0, partnerships
+formed 0** (recorded negatives). The deterministic mechanism is proved by the unit/integration tests
+below, including a full propose → accept -> symmetric `PARTNER` graph path on real Neo4j.
 
-**Files changed** (`git diff --name-status main...HEAD` at the implementation commit `75572f8`, plus
-the evidence/re-stamp commit):
-- `src/socius_engine/domain/{enums,errors,models,writes,invariants}.py`, new
-  `src/socius_engine/domain/mortality.py`
-- new `src/socius_engine/graph/cypher/write/T28_death.cypher`, new
-  `src/socius_engine/graph/cypher/checks/{C17_agent_death,C18_agent_dead_tasks}.cypher`,
-  `src/socius_engine/graph/cypher/read/activation_signals.cypher`, `src/socius_engine/graph/writer.py`
-- `src/socius_engine/orchestrator/{tick_constants,tick_engine,tick_lifecycle,tick_base,tick_world,tick_turns,tick_player,validators,consistency}.py`,
-  new `src/socius_engine/orchestrator/tick_deaths.py`
-- new `tests/unit/test_d98_old_age_death.py` (16 unit tests), new
-  `tests/integration/test_d98_death.py` (9 integration tests)
-- updated existing pins legitimately moved by D98: `tests/unit/test_d37_graph_units.py`
-  (C1..C18, 18 checks, INV-18/INV-19), `tests/unit/test_queries.py` (18 check files, C01..C18),
-  `tests/unit/test_d39_tick.py` (death pass adds a pre-activation `agent_core` read per agent),
-  `tests/unit/test_d83_writer_depth.py` (unscripted `agent_core` guard read is transparent to the
-  D83 template-order fake), `tests/integration/test_consistency_check.py` (16 -> 18 rules)
-- `benchmarks/results/external/ab-d98-manifests/{base,new,eligibility}.json` (manifest neutral,
-  `mock_restamp`), `benchmarks/results/{summary,ablations/summary}.{csv,json}` (mock re-stamp at
-  `75572f8`), `docs/engineering/AUDIT_ANSWERS.md` (this handoff)
+**Files changed** (implementation commit `a87f48f`, plus this commit's artefacts/evidence):
+- `src/socius_engine/domain/{__init__,actions,enums,errors,invariants,prompts_pl,trust,writes}.py`
+- new `src/socius_engine/graph/cypher/write/{T29_partner,T30_propose_partnership,T31_decline_partnership}.cypher`,
+  new `src/socius_engine/graph/cypher/checks/C19_partner.cypher`,
+  `src/socius_engine/graph/{serializer,writer}.py`
+- `src/socius_engine/orchestrator/{consistency,context_builder,executor,gatekeeper,turn,turn_envelope,validators}.py`
+- `docs/engineering/API.md`
+- new `tests/unit/test_d99_romance.py` (29 tests), new `tests/integration/test_d99_romance.py` (6 tests),
+  `tests/unit/test_d83_writer_depth.py` (+205 lines of D99/D98 writer coverage), updated pins
+  `tests/unit/test_{d21_prompt_contract,d37_graph_units,d63_contract_split,d64_properties_orchestrator,d74_question_followthrough,queries,x2_closeout}.py`,
+  `tests/integration/test_consistency_check.py`, `tests/fixtures/d64/golden_trace_demo.json`
+- `benchmarks/results/external/ab-armB-d99-base/{base-manifest.json,summary.json,trace.jsonl}`,
+  `benchmarks/results/external/d99-pair/{base,post}/{summary.json,trace.jsonl}`,
+  `benchmarks/results/external/ab-d99-manifests/{base,new,eligibility}.json`,
+  `benchmarks/results/{summary,ablations/summary}.{csv,json}` (mock re-stamp at `a87f48f`)
+- `docs/engineering/AUDIT_ANSWERS.md` (this handoff)
 
-No `examples/**`, `migrations/**`, `automation/**`, `.pi/**`, `tools/**`, `Makefile`, `README.md`,
-`TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, thesis/DOCX, `world/**`,
-`scenarios/**` or dependency change. `scenarios/scale-20.json` is byte-identical to `main`
-(sha256 `9e2843f84ee6c98d328442eb5f2599a6cc49c17a74f5f4777249751d886d779a` both sides).
-
-**Feature firing in the recorded sample.** Defined deterministic sample: 100 agents aged 90
-(hazard 0.20), seed 42, day 1 -> **19 deaths** (`test_recorded_death_count_in_defined_sample`);
-same 100 keys aged 54 (not elder) over 5 days -> **0 deaths** (recorded negative).
-Demo fixture end-to-end sample: seed 856, tick 0 -> **1 death** (marta, 58 y, rynek), verified on
-real Neo4j with every D98-D4 clause (`test_engine_death_pass_commits_full_death_state_on_real_graph`);
-the dead agent is excluded from scheduler/routine/character/planner/S2/player wake in the unit
-sample (0 dead-agent turns/plans/rotations) and from `activation_signals` (2/3 rows returned,
-marta absent). No provider pair was run (manifest neutral).
+No `examples/**`, `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `.pi/**`, `tools/**`,
+`Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, thesis/DOCX or
+dependency change. `world/demo_v1.json` sha256 `44ee070555df157fbd248a6d1460eef23a4d237525c7eba51e03b219f39e50d9`
+and `scenarios/scale-20.json` untouched; `T28_death.cypher` untouched.
 
 ---
 
-## A1 — model / enums / errors (D98-T1)
+## A1 — action surface (D99-T1)
 
-**Claim.** `EventKind.DEATH`, `ErrorCode.E_AGENT_DEAD` with a repair hint, optional validated
-`Agent.died_tick`, and `"death"` in `WriteActionKind` with writer/T28 wiring are all present.
+**Claim.** Three action models + union, three `WriteActionKind` members, three `EventKind` members, two
+typed `ErrorCode`s + hints, and the closed envelope/validator/writer/serializer registries are present.
 
-- `EventKind.DEATH`: `src/socius_engine/domain/enums.py:125`.
-- `ErrorCode.E_AGENT_DEAD`: `src/socius_engine/domain/errors.py:77`; repair hint constant and
-  `REPAIR_HINTS` entry: `src/socius_engine/domain/errors.py:116,121`.
-- `Agent.died_tick: int | None = None` + before-validator (rejects bool/non-int):
-  `src/socius_engine/domain/models.py:97-98,110-117`.
-- `WriteActionKind` `"death"`: `src/socius_engine/domain/writes.py:51`.
-- Writer wiring: `TEMPLATE_BY_KIND["death"] = "T28_death"` (`graph/writer.py:66`), in
-  `_VERSION_GUARDED` (`:78`), not in `_LEASE_GUARDED` (`:100`), `_GUARD_BY_KIND["death"] =
-  ("Agent", "agent")` (`:115`), `_death_params` (`:493-516`) and `_params` dispatch (`:1090`).
+- `ProposePartnership`, `AcceptPartnership`, `DeclinePartnership` (only `rationale`/`type`/`target_agent_id`):
+  `src/socius_engine/domain/actions.py:76-95`; `AgentAction` union `:201-213`; exports
+  `src/socius_engine/domain/__init__.py` (actions/trust/errors).
+- `WriteActionKind` `"propose_partnership"`, `"accept_partnership"`, `"decline_partnership"`:
+  `src/socius_engine/domain/writes.py:52-55`.
+- `EventKind.COURTSHIP = "courtship"`, `PARTNERSHIP = "partnership"`,
+  `COURTSHIP_DECLINED = "courtship_declined"`: `src/socius_engine/domain/enums.py:127-129`.
+- `ErrorCode.E_COURTSHIP_INELIGIBLE` / `E_NO_PROPOSAL`: `src/socius_engine/domain/errors.py:81-82`;
+  hint constants `:122-130`; `REPAIR_HINTS` `:135-136`.
+- `KNOWN_ACTION_TYPES`: `src/socius_engine/orchestrator/validators.py:169-180`; repair action list
+  `:772-774`; self-target fields/reference fields `:937-950` (Agent-only targets).
+- `turn_envelope` `_ACTION_FIELDS` `:54-56`, `_TARGET_FIELD_BY_TYPE` `:74-76`, `_ALIASES` `:102-107`,
+  shape coercion `:512-514`; `action_field_names` test below.
+- Writer maps: `TEMPLATE_BY_KIND` `src/socius_engine/graph/writer.py:73-75`, `_VERSION_GUARDED`
+  `:104-106`, `_LEASE_GUARDED` `:125-127`, `_GUARD_BY_KIND` `:147-149`.
+- `PARTNER` in `TYPE_RANK`: `src/socius_engine/graph/serializer.py:30`; in `HOP1_TYPES`:
+  `src/socius_engine/domain/prompts_pl.py:288`.
 
-**Tests / command / output.** `tests/unit/test_d98_old_age_death.py`:
-`test_error_code_agent_dead_and_repair_hint` (`:48`), `test_event_kind_death_closed` (`:55`),
-`test_agent_died_tick_validates_optional_int` (`:62`),
-`test_write_action_kind_death_and_writer_wiring` (`:72`).
+**Tests / command / output.**
+`tests/unit/test_d99_romance.py::test_action_models_union_and_closed_sets`,
+`::test_event_kind_and_error_code_additions`, `::test_writer_wiring_and_template_static_clauses`,
+`::test_prompt_hint_and_slice_surface`,
+`tests/unit/test_d64_properties_orchestrator.py` (property envelope tests now include the 3 types).
 
 ```
-.venv/bin/pytest tests/unit/test_d98_old_age_death.py -q -o addopts="" -p no:cacheprovider
-16 passed in 0.13s
+.venv/bin/python -m pytest tests/unit/test_d99_romance.py -q -o addopts="" -p no:cacheprovider
+29 passed in 0.12s
 ```
 
----
-
-## A2 — mortality rule (D98-T2)
-
-**Claim.** The rule is a pure, seed-deterministic once-per-day old-age roll keyed only on
-`(session_seed, day, agent_key)`; only elders are eligible; the hazard curve is declared and
-pinned; replay/re-seed recomputes the same death.
-
-- Pure function + hazard table + day-boundary/elder gating:
-  `src/socius_engine/domain/mortality.py:44-53,65-101` (`day = day_for(...)` `:86`,
-  `age_days`/`life_stage_for` `:87-88`, day-boundary guard `:89-90`, elder guard `:91-92`,
-  `derive_seed(session_seed, day, "death")` + `rand_key` `:99-100`, `draw < hazard` `:101`).
-- No state/wall-clock/draw-order dependence; `derive_seed`/`rand_key` imported lazily `:97`.
-- Death pass calls it once per alive elder at each tick, skips dead agents (never re-rolled):
-  `src/socius_engine/orchestrator/tick_deaths.py:53-67` and `:80-150`.
-
-**Tests / command / output.** `tests/unit/test_d98_old_age_death.py`:
-`test_hazard_table_is_declared_and_monotonic` (`:97`),
-`test_only_elders_eligible_and_age_boundary` (`:113`),
-`test_roll_only_on_day_boundary_and_once_per_day` (`:125`),
-`test_determinism_keyed_only_on_seed_day_and_agent_key` (`:138`),
-`test_recorded_death_count_in_defined_sample` (`:150`, 19 deaths / 100 aged-90 agents; 0 deaths
-for non-elders). Replay/reseed on real Neo4j:
-`tests/integration/test_d98_death.py::test_death_pass_recomputes_identical_death_after_fresh_reseed`
-(`:391`) — same seed/tick reproduces the same death Event key/summary/location and `died_tick=0`;
-same-tick rerun is idempotent (one death Event) inside
-`test_engine_death_pass_commits_full_death_state_on_real_graph` (`:141`).
+**Baseline-fails.** On `main` (`9b77ace`/`263de1c`) the new test modules fail at collection:
+`ImportError: cannot import name 'COURTSHIP_WINDOW_TICKS' from 'socius_engine.domain.trust'` (run against a
+`git archive main` snapshot; both unit and integration modules error during collection). The new
+templates `T29/T30/T31` and `C19_partner.cypher` do not exist on `main`.
 
 ---
 
-## A3 — death write (D98-T3, D98-D4)
+## A2 — write path (D99-T2)
 
-**Claim.** One engine-driven `T28_death` commit performs every death-state write in one
-transaction through the gatekeeper, not lease-guarded, Agent-version CAS guarded.
+**Claim.** `T29_partner.cypher` accepts a pending proposal and writes both directed symmetric `PARTNER`
+edges with `since_tick`/`valid_from_tick`/`version` plus a `partnership` Event in one transaction;
+`T30_propose_partnership.cypher` writes only a `courtship` Event; `T31_decline_partnership.cypher` writes
+only a `courtship_declined` Event. Decline is a normal committed outcome (never `E_*`). Accept/decline
+without an open proposal or with a stale one refuse `E_NO_PROPOSAL`.
 
-- Template `src/socius_engine/graph/cypher/write/T28_death.cypher`:
-  - Agent CAS: `:13-16`; (a) `status='dead'`, `died_tick=$tick`, `gold=0`: `:17`.
-  - Death location resolution (open stay -> `moving_from` -> most recent closed): `:21-42`.
-  - (b) close open `LOCATED_IN` (`valid_to_tick`, version/updated tick): `:45-50`; (c) clear all
-    five journey props: `:54-55`.
-  - (d) `death` Event key `'e_' + $turn_id + ':death'`, `kind='death'`, `source='system'`,
-    `visibility='PUBLIC'`, location, actor + living co-located witnesses + `OCCURRED_AT`:
-    `:58-77`.
-  - (e) close `OWNS`, zero ownership/clear `owner_key`/`owner_id`/`visibility='PUBLIC'`, close
-    item placement and open `LOCATED_IN` to location: `:81-108`.
-  - (f) deterministic co-located living adult heir (`status='alive'`, open stay, adult age
-    window, `ORDER BY heir.key LIMIT 1`): `:112-123`; reassign `ASSIGNED_TO` + `Task.assignee_key`
-    `:129-149`; else `status='failed'`, `assignee_key=NULL`, close `ASSIGNED_TO` `:135-141`;
-    returns `a.version` in every path `:156`.
-  - (g) `KNOWS`/`CALLS`/family ties never touched (no clause for them).
-- Writer kind wiring + params: `src/socius_engine/graph/writer.py:66,78,115,493-516,1090`;
-  not lease-guarded: `graph/writer.py:100` (and `tick_constants.py:34-35` own namespace/lease
-  owner).
-- Engine pass call site: `src/socius_engine/orchestrator/tick_engine.py:343-344` — `_death_pass`
-  runs at the arrival-pass slot before `_arrival_pass`, OBSERVE, ACTIVATE/planner/character/S2;
-  one `ValidatedAction(kind="death")` commit via `gatekeeper.commit_turn(
-  strict_graph_version=False, turn_namespace=..., lease_owner=...)`:
-  `src/socius_engine/orchestrator/tick_deaths.py:80-140`.
+- Templates: `T29_partner.cypher:6-100` — both agents' CAS `:10`; co-location `:12-19`; living-partner
+  check `:21-33`; Event-derived pending window + later-cancellation closure `:35-54`; status order
+  `:56-66`; `partnership` Event `:69-78`; symmetric edges `MERGE (a)-[p1:PARTNER]->(b)` and
+  `MERGE (b)-[p2:PARTNER]->(a)` with `since_tick = $tick` `:80-83`; actor/target/witness participants
+  `:76-78,94-98`.
+- `T30_propose_partnership.cypher:7-86` — actor CAS `:11`; co-location `:14-20`; living-partner check
+  `:22-34`; threshold checks `:36-56`; `courtship` Event `:60-71`; **no** `PARTNER` write (only
+  `-[:PARTNER]-` read for eligibility); witnesses `:73-85`.
+- `T31_decline_partnership.cypher:7-78` — actor CAS `:11`; Event-derived pending window `:13-39`;
+  dead/no-proposal status `:41-48`; `courtship_declined` Event `:50-62`; **no** `PARTNER` write.
+- Writer wiring: `TEMPLATE_BY_KIND` `writer.py:73-75`; `_courtship_params` `:582-616` (target validation,
+  summary default/explicit, threshold/window/adult constants); `_params` dispatch `:1196-1197`; accept
+  recipient CAS `_bump_keys` `:1097-1100` and `to_expected_version` `:1214-1222`; template status →
+  typed `Conflict` `:472-508`; actor/target dead guard `:326-336`.
+- Gatekeeper mapping: `gatekeeper.py:512-544` (propose/accept/decline -> one kind with name-free Polish
+  summary; decline maps to `decline_partnership` and raises nothing when pending exists).
 
-**Tests / command / output.** `tests/integration/test_d98_death.py` (real Neo4j):
-- `test_engine_death_pass_commits_full_death_state_on_real_graph` (`:141`): status/dead/died_tick
-  /gold=0, closed `LOCATED_IN` (`valid_to_tick=0`), all five journey props null, `death` Event at
-  `rynek` with `source=system`, actor marta + witness barris, items `i_list`/`i_ziola` public with
-  no owner and open `LOCATED_IN` at rynek, no open `OWNS`, task `t_seed_herbs` reassigned to
-  co-located living adult `barris` with new `ASSIGNED_TO` and closed old edge, KNOWS+CALLS intact,
-  C05/C08/C15/C17/C18 green, replay idempotent (1 death Event).
-- `test_death_fails_open_tasks_without_co_located_adult` (`:283`): no co-located adult -> task
-  `failed` + `assignee_key NULL` + closed `ASSIGNED_TO`, only actor participates, checks green.
-- `test_death_ignores_co_located_child_and_fails_tasks` (`:316`): co-located 10-year-old child is
-  not an adult heir -> task failed, checks green.
-- `test_death_in_transit_uses_last_known_location_and_clears_journey` (`:342`): in-transit death
-  (closed stay + `moving_from='rynek'`, future arrival) -> Event/item location `rynek`, all five
-  journey props cleared, task failed, C05/C08/C17/C18 green.
+**Tests / command / output (real Neo4j `:7688`).**
+`tests/integration/test_d99_romance.py::test_propose_accept_writes_symmetric_partner_edges_event_and_slice`
+— propose (tick 1) writes `courtship` Event `actor_key=kael,target_key=barris` at `karczma`, no `PARTNER`
+edge; accept (tick 2) writes both `PARTNER` edges (`kael->barris`, `barris->kael`, `since_tick=2`,
+`valid_from_tick=2`, `version=1`), `partnership` Event, actor/target roles, `C19_partner` empty and
+`PARTNER` visible as `KRAW ...|PARTNER|a:barris` + `|partner` affordance marker.
+`::test_propose_decline_writes_only_decline_event_and_never_degrades` — decline report `degraded=False`,
+`fallback_reason=None`, `action_type=DECLINE_PARTNERSHIP`, zero `PARTNER` edges, zero `partnership`
+Events, one `courtship_declined` Event; `C19` green.
+`::test_accept_without_or_with_stale_proposal_refuses_e_no_proposal` — accept with no proposal degrades
+`E_NO_PROPOSAL` on all 3 attempts with no writes; a proposal at tick 1 accepted at tick
+`1+COURTSHIP_WINDOW_TICKS+1=22` direct-Writer commit raises `Conflict` code `E_NO_PROPOSAL`, guard
+`courtship:ineligible`, no edges.
 
 ```
-env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY -u DEEPSEEK_API_KEY -u OPENAI_API_KEY \
-  SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 .venv/bin/python -m pytest tests/integration -q -o addopts="" -p no:cacheprovider
-243 passed in 52.67s
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 \
+  .venv/bin/python -m pytest tests/integration/test_d99_romance.py -q -o addopts="" -p no:cacheprovider
+6 passed in 1.03s
 ```
 
----
-
-## A4 — dead-agent exclusions (D98-T4, D98-D5)
-
-**Claim.** `self.agents` stays the static roster; a shared `_living_agents()` filter excludes dead
-agents from scheduler/`fail_closed_plan`, routine records, character tick, daily planner, S2 pool,
-player forced wake and graph-side activation signals.
-
-- Shared helper: `src/socius_engine/orchestrator/tick_lifecycle.py:18-20`; dead set updated by
-  `tick_deaths.py:53-57,150` and cleared on replay `tick_lifecycle.py:40-41`.
-- Scheduler + `fail_closed_plan`: `tick_engine.py:344,422,424` receive `living`;
-  forced wake filter `tick_engine.py:430` and `tick_player.py:40`;
-  dead dialogue targets not queued for wake `tick_player.py:234`.
-- Routine records: `tick_turns.py:259` excludes `_dead_agents`.
-- Character tick: `tick_world.py:185-192` iterates living and defensively skips status dead;
-  daily planner: `tick_world.py:315`.
-- S2 pool/rotation: `tick_engine.py:769-770` passes `living` to both `maybe_spawn(agents=)` and
-  `_s2_located_agents(living, signals)`; guarded by `if system2_active and living`.
-- Graph-side signal read: `graph/cypher/read/activation_signals.cypher:4` (`WHERE a.status =
-  'alive'`).
-
-**Tests / command / output.** `tests/unit/test_d98_old_age_death.py`:
-`test_dead_agent_excluded_from_scheduler_routine_character_planner_s2` (`:331`) asserts static
-`engine.agents == [kael, barris, marta]`, living `[kael, barris]`, scheduler receives only
-`(kael, barris)`, dead agent has 0 turns / 0 routine records / 0 character commits / 0 planner
-tasks / absent from S2 `agents`+`located`; `test_fail_closed_plan_and_routine_exclude_dead_agent`
-(`:378`) asserts fail-closed plan receives only living, `cognitive_active=0`,
-`deferred_turns=2`, no dead routine/character/planner; `test_player_forced_wake_skips_dead_agent`
-(`:395`). Integration:
-`tests/integration/test_d98_death.py::test_activation_signals_query_excludes_dead_agent` (`:468`)
-after a real death commit returns kael+barris only (marta absent).
+Unit writer-param binding (`test_writer_params_bind_every_template_variable` over T29/T30/T31,
+`test_writer_courtship_params_validate_and_reject`) confirms every `$var` in all three templates is bound
+and invalid/missing/self/overlong params are typed refusals.
 
 ---
 
-## A5 — typed refusals + `at(...)` (D98-T5, D98-D6)
+## A3 — eligibility gates and death scope (D99-T3)
 
-**Claim.** An actor or target that is dead is refused typed (`E_AGENT_DEAD`) at validation with a
-repair hint, with a race-safe writer commit backstop; a bound `Player` keeps the binding and gets
-`PlayerReceipt(status='rejected', reason='E_AGENT_DEAD')`; `at(agent, loc)` is false once the
-`LOCATED_IN` stay closes at the death tick.
+**Claim.** Each D99-D3 precondition is enforced at validator + gatekeeper + Cypher template with typed
+repairable refusals and condition-naming hints; the pending-proposal window is derived from committed
+Events (no stored pending node); a dead partner's `PARTNER` edge persists as memory and does not block a
+new living partnership (D99-D5).
 
-- Validator helper `_agent_is_dead` (`status='dead'` or non-null `died_tick`):
-  `src/socius_engine/orchestrator/validators.py:229-241`.
-- Dead-actor guard beside `E_IN_TRANSIT`, before the in-transit guard and reference loop:
-  `validators.py:640-650` (also anchors Player dialogue/action validation via the bound agent).
-- Dead-target guard in the reference loop: `validators.py:721-729`.
-- Writer commit backstop: `graph/writer.py:281-310` (actor = turn.agent_key or
-  `player_speak`/`player_introduce` `bound_agent_key`; targets = `speak` targets/`target_key`,
-  `player_speak` `target_key`, `transfer_gold`/`transfer_item` `to_key`; skipped for `death` and
-  `ambient_beat`) + `_guard_agent_alive` `graph/writer.py:455-490` raising
-  `Conflict(code=ErrorCode.E_AGENT_DEAD, policy=REJECT, guard="agent_alive", node=key,
-  expected="alive", actual="dead")`. No new Cypher file: it reuses static `agent_core`.
-- `at(...)` false by construction: `T28_death` closes `LOCATED_IN` with `valid_to_tick=$tick`
-  (`T28_death.cypher:45-50`); `domain/conditions.py` evaluator already checks active edges and
-  `T22_condition_at.cypher` returns the task row as unmet at `tick >= valid_to_tick`.
+**Three layers (file:line).**
+- Shared gate: `orchestrator/validators.py:413-484` `courtship_refusal` — alive `:427-439`, decline
+  needs only an open proposal `:438-446`, co-location `:447-451`, adult via
+  `age_days`/`life_stage_for`/`ADULT_AGE_YEARS` `:452-456,373-383`, living-partner exclusivity `:385-407,457-458`,
+  outgoing KNOWS thresholds `affinity>=0.6`/`trust>=0.1` `:455-479`, accept pending window `:480-486`.
+  Validator block + condition-naming hint: `validators.py:1089-1107,486-523`; self-target/reference
+  baseline `:668-701,937-950`.
+- Gatekeeper re-check: `gatekeeper.py:525-538` raises `TurnRejected(code, policy=REJECT,
+  guard="courtship:<reason>", node=target, expected="eligible", actual=<reason>)`.
+- Cypher backstops: T30 `:41-56`, T29 `:56-66`, T31 `:41-48` (same priority: dead, co-located, child,
+  already-partnered-among-living, thresholds / proposal window), plus writer dead-target guard
+  `writer.py:326-336`.
+- Pending derivation: pure `open_courtship_proposal` `domain/trust.py:130-168`; snapshot conversion
+  `validators.py:323-352`; constants `trust.py:34-36` (`0.6`, `0.1`, `20`).
 
-**Tests / command / output.** Unit `tests/unit/test_d98_old_age_death.py`:
-`test_validator_refuses_dead_actor` (`:469`), `test_validator_refuses_dead_target` (`:483` for
-SPEAK_TO + PAY_GOLD), `test_at_condition_false_once_located_in_closed_at_death_tick` (`:501`:
-`False` at closed tick 5, `True` at tick 4). Integration
-`tests/integration/test_d98_death.py::test_writer_commit_time_dead_guard_and_at_condition_after_death`
-(`:483`): direct `Writer.commit_turn` dead actor -> `Conflict E_AGENT_DEAD guard=agent_alive
-node=marta`; dead target (kael pays dead marta) -> same typed guard node=marta; committed
-`T22_condition_at` returns the `t_at_death` row as unmet after `T28_death`.
-Player receipt integration
-`tests/integration/test_d98_death.py::test_bound_player_gets_typed_agent_dead_receipts_and_keeps_binding`
-(`:611`): bound `alice->marta`, a queued WAIT submitted while alive is rejected in the tick-0
-`player_outcomes` with `reason=E_AGENT_DEAD` because the death pass commits first; after death
-`submit_player_action` and `submit_player_message` both return `status='rejected'`,
-`reason='E_AGENT_DEAD'`, the binding remains `alice<->marta` (`player_for_client` non-null), and
-no pending turn is queued.
+**Tests / command / output.**
+- Unit: `test_d99_romance.py::test_open_courtship_proposal_window_and_cancellation` (fresh at exact
+  window boundary, stale outside, future, wrong direction, decline/partnership closure, latest wins);
+  `::test_validator_accepts_eligible_propose_accept_decline`;
+  `::test_validator_courtship_refusals_and_hints` (parametrized: dead target `E_AGENT_DEAD`, not
+  co-located `E_NOT_CO_LOCATED`, child `E_COURTSHIP_INELIGIBLE` + `child` hint, already partnered +
+  `already_partnered` hint, low affinity/low trust/no edge hints, accept/decline no proposal and stale
+  `E_NO_PROPOSAL`); `::test_validator_self_target_and_both_threshold_hint` (`E_SELF_TARGET`, both
+  thresholds, actor child); `::test_gatekeeper_rechecks_every_gate_and_maps_actions` (same refusal set at
+  gatekeeper + kind/summary mapping); `::test_validator_dead_partner_does_not_block_new_courtship` and
+  `::test_gatekeeper_allows_propose_against_dead_partner`.
+- Integration template backstops (`test_d99_romance.py:339-473`):
+  `test_template_backstop_refuses_each_ineligible_case` exercises dead target (`E_AGENT_DEAD`,
+  guard `agent_alive`), not co-located (`E_NOT_CO_LOCATED`), child (`courtship:child`), already partnered
+  (`courtship:already_partnered`), low affinity (`courtship:affinity`), low trust (`courtship:trust`),
+  accept/decline no proposal (`E_NO_PROPOSAL`), self-target (`E_SELF_TARGET`).
+- D99-D5 integration (`test_d99_romance.py:476-561`):
+  `test_dead_partner_edge_persists_and_does_not_block_new_partnership` partners kael-barris, marks barris
+  dead in D98 style (status/died_tick, LOCATED_IN closed, `PARTNER` kept), then kael proposes to and marta
+  accepts; 4 `PARTNER` edges remain (2 to dead barris, 2 living kael<->marta), `C19_partner` empty and
+  full `ConsistencyChecker` on all 19 checks `ok`.
 
----
-
-## A6 — consistency checks C17/C18 (D98-T6, D98-D7)
-
-**Claim.** `C17_agent_death` (INV-18) and `C18_agent_dead_tasks` (INV-19) are new static checks,
-registered in `INVARIANTS`/`CHECKS` (C1..C18) and `RULES`; clean graph green and deliberate
-violations reported on real Neo4j.
-
-- `C17_agent_death.cypher:1-18`: dead Agent requires `died_tick` non-null, `<= world tick`,
-  `>= birth_tick`, no open `LOCATED_IN`, all five journey props null; alive Agent requires
-  `died_tick IS NULL`.
-- `C18_agent_dead_tasks.cypher:1-8`: no open (`open`/`in_progress`/`blocked`) task has an open
-  `ASSIGNED_TO` edge from a dead Agent.
-- Registration: `domain/invariants.py:144-157` (`INV-18`->`C17`, `INV-19`->`C18`), `CHECKS =
-  range(1, 19)` at `:165`; `orchestrator/consistency.py:37-38` (`RULES["C17"]`, `RULES["C18"]`).
-
-**Tests / command / output.** Unit
-`tests/unit/test_d98_old_age_death.py::test_c17_c18_checks_registered_and_static` (`:522`).
-Integration `tests/integration/test_d98_death.py::test_c17_c18_clean_graph_and_violations` (`:422`):
-clean graph green; violations reported for dead-without-`died_tick` (`marta`), dead-with-open-
-`LOCATED_IN` (`marta`, `open_location=rynek`), alive-with-`died_tick` (`kael`), and open task
-assigned to dead (`t_seed_herbs`, `marta`). Full consistency on clean graph is also green through
-`tests/integration/test_consistency_check.py` (`18` rules).
+`tests/integration/test_d99_romance.py` 6 passed (output above); `tests/unit/test_d99_romance.py` 29
+passed.
 
 ---
 
-## A7 — digest / manifest / gates / re-stamp (D98-T7, D98-D8)
+## A4 — prompt / affordance / slice (D99-T4)
 
-**No digest move.** No `TickReport` field was added (preferred branch of D98-D8); `deterministic_digest()`
-is untouched, `tests/e2e/test_determinism.py` passes and the existing digest pin tests in the fast
-suite pass unchanged (`2354 passed, 1 skipped`).
+**Claim.** Prompt, structured hint, KRAW `PARTNER` line, affordance verbs/markers and slice rendering are
+updated; affordances are advisory and use the same gate as validator/gatekeeper.
 
-**Manifest neutral (`verdict: mock_restamp`, no provider pair).** Manifest pair recorded at
-`benchmarks/results/external/ab-d98-manifests/{base,new,eligibility}.json`:
-- `base.json` is the post-D97 manifest (`benchmarks/results/external/ab-d97-manifests/new.json`);
-  `git diff f47806b..ca8b0f5 -- src world/demo_v1.json scenarios tools` is empty (only docs/workflow
-  gates between the D97 code and D98 baseline), so the baseline code/prompt/fixture surface is
-  identical.
-- `diff -u base.json new.json` is empty; `hashes_equal: true`; `changed_hashes: []`;
-  `changed_fields: []`; `reasons: []`; `pair_required: false`; `verdict: "mock_restamp"`
-  (`eligibility.json:2-25`); manifest sha256 `67df60b3...` on both sides. No prompt/schema/fixture
-  hash moved.
+- `SYSTEM_PROMPT` action list + Polish handshake clause (thresholds, 20-tick window, decline normal, one
+  living partner, dead-partner memory, no breakup) + `PARTNER` KRAW explanation:
+  `src/socius_engine/domain/prompts_pl.py:30-55`.
+- `STRUCTURED_HINT_TEXT` three exact shape lines `:83-85` and handshake rules `:100-104`.
+- `AFFORDANCE_LEGEND` courtship verbs + `|partner`/`|propozycja` markers `:203-208`;
+  `EVENT_SUMMARY_TEMPLATES` name-free Polish summaries `:384-386`.
+- `HOP1_TYPES` includes `PARTNER` `:288`; serializer `TYPE_RANK["PARTNER"]=1` `serializer.py:30`;
+  outgoing/incoming `PARTNER` renders as `KRAW a:<src>|PARTNER|a:<tgt>` via the existing edge renderer.
+- Affordance lines: `orchestrator/context_builder.py:1135-1171` — base verbs unchanged; appends
+  `PROPOSE_PARTNERSHIP` iff `courtship_refusal(...PROPOSE...) is None`, appends
+  `ACCEPT_PARTNERSHIP`/`DECLINE_PARTNERSHIP` iff a pending proposal exists and the corresponding gate
+  passes, markers `|partner` (active tick-valid `PARTNER` edge either direction) and `|propozycja`
+  (pending). `COURTSHIP_WINDOW_TICKS` re-exported beside `QUESTION_WINDOW_TICKS`
+  `context_builder.py:69-82,108-110`.
+- Display-name repair now covers the three actions: `orchestrator/turn.py:331-343`; executor maps them to
+  `OBSERVE` (`executor.py:169-176`).
 
-**Mock re-stamp.** `benchmarks/results/{summary,ablations/summary}.{csv,json}` regenerated at the
-clean implementation commit `75572f8` (`commit=75572f83870756902475a7c04897949f7946b391`,
-`dirty=False`; 30 + 40 rows). Both summaries are value-identical to the previous stamp apart from
-`commit`/`wall_s` (`value_diffs 0` on all fields except `commit`,`wall_s`). The sandbox only
-allows allowlisted loopback ports, so the real `socius bench` CLI was run against the existing
-local `neo4j:5.26-community` test container on `:7688` via a `/tmp` wrapper that only substitutes
-the container factory (the bench matrix, harness and writers are unchanged repo code); no repo
-file was changed for this.
+**Tests / command / output.** `test_d99_romance.py::test_prompt_hint_and_slice_surface` checks all three
+action names + `PARTNER` in `SYSTEM_PROMPT`/`STRUCTURED_HINT_TEXT`/`AFFORDANCE_LEGEND`, exact hint shape
+lines, `HOP1_TYPES`, `TYPE_RANK`, Event summaries. `::test_affordance_eligible_propose_and_pending_accept_decline_markers`
+renders eligible propose (`...|SPEAK_TO,PAY_GOLD,PROPOSE_PARTNERSHIP`), broke/no-gold variant, pending
+(`...|PROPOSE_PARTNERSHIP,ACCEPT_PARTNERSHIP,DECLINE_PARTNERSHIP|propozycja`), and partnered pending
+(`...|DECLINE_PARTNERSHIP|partner|propozycja`). `::test_affordance_ineligible_contexts_stay_base_and_do_not_offer_courtship`
+checks low affinity, low trust, child, no KNOWS and already-partnered contexts render the unchanged base
+line with no courtship verb. Integration `test_propose_accept...` asserts `KRAW ...|PARTNER|...`,
+`|partner` and the partnership Event line in the rendered slice.
 
-**Gates at final branch HEAD** (commands run from the worktree; provider keys unset):
-- `make test-fast` -> `2354 passed, 1 skipped`
-- `tests/integration` (real Neo4j `:7688`) -> `243 passed`
-- `tests/concurrency` -> `6 passed`
-- `make lint` -> `All checks passed!` / `354 files already formatted`
-- `make typecheck` -> `Success: no issues found in 118 source files` and `... in 2 source files`
-- `make test-prompts` -> `PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)`
-- `make audit` -> `audit: 0 fail, 0 warn, 12 info`; both bench rows `stamped
-  75572f83870756902475a7c04897949f7946b391; only docs/artefacts changed since ...`; dead-ref 1843.
+**Changed pinned assertions (D99-D9 disclosure).**
+- `tests/unit/test_d21_prompt_contract.py:28-39` — action-field table extended with the three new action
+  shapes.
+- `tests/unit/test_d63_contract_split.py:114-120` — prompt hash pins moved:
+  `system_prompt 1fb63bb0… -> 19c4f8e1…`, `structured_hint_json_object b1b7645f… -> fa6db1c7…`
+  (`repeat_hint`, `s2_system_prompt`, `s2_contract_hint` unchanged).
+- `tests/unit/test_d74_question_followthrough.py:397-417` — exact `AFFORDANCE_LEGEND` line extended with
+  the D99 courtship/PARTNER note; pinned prompt hash moved `2136b08e… -> ee8682ad…`.
+- `tests/unit/test_x2_closeout.py:213-215` — compact hint length bound `2300 -> 2800` (actual 2645 with
+  the three appended action lines + rule sentence; still no pydantic `"properties"`).
+- `tests/unit/test_d37_graph_units.py:241-287` — C1..C19 / 19 check files / `INV-20: C19`.
+- `tests/unit/test_queries.py:26-37,183-189` — 19 checks, C01..C19, T29/T30/T31/C19 presence.
+- `tests/integration/test_consistency_check.py:27` — 19 rules on clean graph.
+- `tests/unit/test_d64_properties_orchestrator.py:373-400` — property action-type/target maps include the
+  three types.
+- Exact affordance pins listed in D99-D9 (`test_d52_affordances_intent.py:254,294,352,377,417`,
+  `test_d73_identity_naming.py:141,163`, `test_d93_speech_truth.py:343-344`,
+  `tests/integration/test_d52_affordances_intent.py:277`), the `PAY_GOLD` hint line
+  (`test_d48_world_effects.py:168`) and manifest key lists (`test_prompt_manifest.py:49-63,125-130`) were
+  re-run unchanged and pass byte-identically.
 
-**Baseline-fails evidence (pre-gate `src/` restored from `main`, new tests kept).**
+---
+
+## A5 — consistency check C19 / INV-20 (D99-T5)
+
+**Claim.** `C19_partner.cypher` checks every `PARTNER` edge for symmetry with matching `since_tick`,
+`since_tick <= world tick`, `:Entity:Agent` endpoints, and at most one living-partner edge per living
+agent (dead-partner edges exempt); registered as `C19` / `INV-20`.
+
+- Query: `src/socius_engine/graph/cypher/checks/C19_partner.cypher:6-26` (violations
+  `endpoint_not_agent`, `asymmetric`, `since_in_future`, `two_living_partners`).
+- Invariant `INV-20`: `src/socius_engine/domain/invariants.py:160-174`; `CHECKS` range(1,20) `:175`.
+- Rule text `RULES["C19"]`: `src/socius_engine/orchestrator/consistency.py:39-40`.
+
+**Tests / command / output.** `test_d99_romance.py::test_c19_invariant_registration_and_static_query`
+(registration + static tokens). Integration `test_d99_romance.py::test_c19_clean_and_reports_asymmetry_future_and_two_living_partners`:
+clean graph `C19_partner == []`; one-directional edge -> `{"asymmetric"}`; symmetric future `since_tick=99`
+-> `{"since_in_future"}`; two symmetric living partners -> `{"two_living_partners"}`; non-Agent endpoint ->
+`{"endpoint_not_agent"}`. Full clean graph check in `tests/integration/test_consistency_check.py` now runs
+19 rules.
+
+---
+
+## A6 — manifest, recorded pair, mock re-stamp (D99-T6)
+
+**Manifest eligibility (`pair_required`).** Files:
+`benchmarks/results/external/ab-d99-manifests/{base,new,eligibility}.json`. Base is the architect
+pre-D99 manifest from `/tmp/d99-base-arm/ab-armB-d99-base/base-manifest.json` (sha256
+`763280c8…`, equal to D98's post manifest); new generated at `a87f48f` with
+`python tools/prompt_manifest.py manifest --s2` (sha256 `67ccdf329291102118efe83a3e88e46c8c8414305ded6e1a3b18679d644eacb4`).
+`eligibility.json`: `verdict: "pair_required"`, `pair_required: true`,
+`reasons: ["manifest_hash_changed", "no_prior_activation"]` (activation_count `0` — zero courtship actions
+in the recorded sample), `changed_fields: []`, `digest_changed: false`, `dispatch_changed: false`.
+`changed_hashes` (9): `action_schema_sha256`, `structured_hint_sha256.json_object`,
+`system_prompt_sha256`, and `mock_context_sha256.{turn_0,turn_0_repair,repeat_turn_0,repeat_turn_1,repeat_turn_1_repair,s2_turn_0}`;
+`behaviour_sha256`, `fixture_sha256`, S2 prompt/schema/contract and repair hashes unchanged.
+
+**Recorded pair — base `263de1c` vs post `a87f48f`.** Base artefacts copied verbatim from
+`/tmp/d99-base-arm/ab-armB-d99-base/` (architect V3 run `B_D99_base`) to
+`benchmarks/results/external/ab-armB-d99-base/` and `.../d99-pair/base/`; post arm `B_D99` run on the
+clean implementation commit (`dirty=false`), isolated `:7688` Neo4j container, same params
+(`--ticks 80 --seed 42 --s2 --system2-every 5 --batch-size 16 --pause 0 --budget-tokens 12000000
+--cognitive-budget 8 --capture-rejections --workers 1 --database neo4j`), artefacts in
+`.../d99-pair/post/`. Both arms: `model=deepseek-flash`,
+`model_resolved={"id":"deepseek-flash","name":"DeepSeek-V4.1-Flash","owned_by":"deepseek"}`,
+`ticks_completed=80/80`, `reset_verified=true`, `incomplete=false`, `budget_ok=true`, `dirty=false`,
+`provider=deepseek`, `batch_size=16`, `system2_every=5`.
+
+| count | base `B_D99_base` (`263de1c0…`) | post `B_D99` (`a87f48f5…`) |
+|---|---|---|
+| proposals (`PROPOSE_PARTNERSHIP`) | **0** | **0** |
+| accepts (`ACCEPT_PARTNERSHIP`) | **0** | **0** |
+| declines (`DECLINE_PARTNERSHIP`) | **0** | **0** |
+| partnerships formed (`ACCEPT` committed / `partnership` Events) | **0** | **0** |
+| turns / degraded | 105 / 1 = **0.95 %** | 105 / 4 = **3.81 %** |
+| degraded reasons | `E_TARGET_LEFT` 1 | `E_REPEATED_DIALOGUE` 1, `E_TASK_ILLEGAL_TRANSITION` 2, `E_TRUNCATED` 1 |
+| `conflict_retry` | 6 | 0 |
+| calls / attempts | 130 / 132 | 125 / 128 |
+| tokens (prompt / completion / total) | 737,652 / 105,191 / **842,843** | 794,677 / 101,361 / **896,038** |
+| `wall_s` | 397.49 | 489.86 |
+| S2 calls / committed / rejected | 11 / 11 / 0 | 12 / 10 / 1 |
+| `metrics.actions` | BEGIN_TASK 9, COMPLETE_TASK 8, INTERACT_WITH 6, MOVE_TO 10, PAY_GOLD 5, SPEAK_TO 63, WAIT 4 | BEGIN_TASK 9, COMPLETE_TASK 10, INTERACT_WITH 9, MOVE_TO 13, SPEAK_TO 57, WAIT 7 |
+
+No new-action attempt appears in either trace (attempted type histograms and `rejected_attempts`: 0
+courtship attempts, 0 `E_COURTSHIP_INELIGIBLE`/`E_NO_PROPOSAL`/`E_UNKNOWN_ACTION`); the feature-activation
+count is therefore honestly **0** (negative result). The degraded-rate change (+2.86 pp) is a
+single-seed/single-provider observation on a different sampled trajectory (all four post reasons are not
+courtship codes); the deterministic courtship mechanism is proved by A2/A3. Other read-only observations:
+`id_leakage` 0.0 both; `name_match_ratio` 0.5238 -> 0.7368; `speak_commits` 63 -> 57; `move_commits`
+10 -> 13; verified task closures 2 -> 2.
+
+**Mock re-stamp.** `make bench` equivalents re-stamped
+`benchmarks/results/{summary,ablations/summary}.{csv,json}` at `a87f48f5…` with `dirty=false` in every row
+(30 summary rows + 40 ablation rows). Only stamp/observability cells changed: `commit` `75572f83… ->
+a87f48f5…`, `wall_s`, and `context_tokens_mean`/`context_tokens_max` (+53–54 tokens per active turn caused
+by the longer `AFFORDANCE_LEGEND`; e.g. graphrag seed 1/50 1433.6 -> 1487.0; max 1764 -> 1815). No
+behaviour, degraded, activation, task, speech or society cell changed. (Note: `make bench` itself launches
+a random-port testcontainer which the role sandbox loopback allowlist rejects; the re-stamp was produced by
+the same `socius bench` CLI with a local `/tmp` wrapper that points `Neo4jContainer` at the already-running
+`:7688` container; no repo file was modified by the wrapper.)
+
+**Golden-trace pin move (prompt-driven, disclosed).** `tests/fixtures/d64/golden_trace_demo.json` tick 10
+(only active turn; digest includes `prompt_hash`) moved `92adefbd… -> c1fcf53b…` on both serial and batched
+lists, and was updated; D81's serial==batched parity stays green. No `TickReport` field was added and no
+`deterministic_digest()` exclude-set changed.
+
+---
+
+## A7 — green gates, coverage and digest (D99-T7)
+
+All commands run from the worktree; provider keys unset (`env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY`) so
+the `.env`-only provider-key test behaves as in a clean environment.
+
 ```
-git stash push -u -- src
-pytest tests/unit/test_d98_old_age_death.py -> 15 failed, 1 passed in 0.23s
-pytest tests/integration/test_d98_death.py -> 9 failed in 0.88s
-git stash pop
+make test-fast        -> 2398 passed, 1 skipped in 27.38s
+make lint             -> All checks passed! / 356 files already formatted
+make typecheck        -> Success: no issues found in 118 source files; Success: no issues found in 2 source files
+make test-prompts     -> PASS prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
+make audit            -> audit: 0 fail, 0 warn, 12 info (both bench rows `stamped a87f48f5…; only docs/artefacts changed since`, dead-ref 1868, gate-status 143 closed gates)
 ```
-The single baseline-passing unit test is `test_at_condition_false_once_located_in_closed_at_death_tick`
-— `evaluate_condition` already goes false once `LOCATED_IN` is closed at the tick; the test pins
-that contract (the corresponding committed-graph/player/writer/death-pass tests all fail on
-baseline). Every other new unit test (15/16) and all 9 integration tests fail before the gate.
+
+Real Neo4j `:7688`:
+```
+SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 .venv/bin/python -m pytest tests/integration -q -o addopts="" -p no:cacheprovider
+250 passed in 54.44s
+SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 .venv/bin/python -m pytest tests/concurrency -q -o addopts="" -p no:cacheprovider
+6 passed in 8.12s
+```
+
+Coverage ratchet (D83 writer 100.0 baseline restored with the new D99/D98 writer tests):
+```
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make coverage-ratchet
+budget.py 100.0 PASS; serializer.py 99.537 PASS; writer.py 100.0 PASS; gatekeeper.py 89.61 PASS; validators.py 87.87 PASS
+PASS: all 5 modules at or above recorded baseline
+```
+`tests/unit/test_d99_romance.py` 29 passed; `tests/integration/test_d99_romance.py` 6 passed; new
+D99/D98 writer tests in `tests/unit/test_d83_writer_depth.py` (193 total in that file, passed).
+
+**Digest discipline.** No new `TickReport` field, no exclude-set change; the only pinned digest move is
+the D64 golden trace tick 10 from the declared prompt change (A6), disclosed. A no-courtship run changes
+no digest semantics; the recorded external arm has no new graph/turn fields.
+
+**Baseline-fails.** Both new test modules fail collection on a `git archive main` snapshot with
+`ImportError: cannot import name 'COURTSHIP_WINDOW_TICKS'`; new templates/C19 absent (A1/A2/A3/A5).
 
 ---
 
-## A8 — scope proof
+## A8 — scope proof (D99-T8)
 
-- `git diff --name-status main...HEAD` contains only the files listed above: `src/socius_engine/**`,
-  `tests/**`, `benchmarks/results/**` (declared via `ImplementerWrite: benchmarks/results`) and
-  `docs/engineering/AUDIT_ANSWERS.md`.
-- `scenarios/scale-20.json` byte-identical to `main` (sha256 `9e2843f8...`, diff lines 0);
-  `world/demo_v1.json`, `examples/**`, `migrations/**`, `automation/**`, `.pi/**`, `tools/**`,
-  `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`,
-  thesis/DOCX are untouched. No new setting or dependency.
-- `bash automation/workflow/check-role-scope.sh implementer main` -> `check-role-scope: OK
-  (implementer, base=main)` (re-verified after the evidence/re-stamp commit).
+- `bash automation/workflow/check-role-scope.sh implementer main` → `check-role-scope: OK (implementer,
+  base=main)` (rc 0) at `a87f48f`.
+- Implementation diff paths are exactly `src/socius_engine/**`, `tests/**`, `docs/engineering/API.md`;
+  follow-up commit adds only `benchmarks/results/**`, `benchmarks/results/external/**` and
+  `docs/engineering/AUDIT_ANSWERS.md` (allowed by `ImplementerWrite: benchmarks/results` and the role
+  contract). No `examples/**`, `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `.pi/**`,
+  `tools/**`, `Makefile`, `README.md`, `TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`,
+  thesis/DOCX or dependency change. `world/demo_v1.json` and `scenarios/scale-20.json` byte-identical;
+  `T28_death.cypher` and `T28_death` wiring unchanged; no new setting or `TickReport` field.
 
----
+## Open questions
 
-## Open questions / caveats
-
-- None blocking. The template-id reconciliation (`T26` in BACKLOG -> `T28_death.cypher`) is per
-  D98-D2 and recorded here. `AgentStatus.ABSENT` remains reserved/unused per D98-D5. No provider
-  pair was run because the manifest pair is neutral; the gate is mock-restamped per the bench-stamp
-  rule. The only baseline-passing new test is the `at(...)` predicate pin explained in A7.
+None. The only external process artefact is the `/tmp` bench wrapper noted in A6 (sandbox random-port
+restriction); it did not modify the repository and the resulting mock rows are stamped at `a87f48f` with
+`dirty=false`.

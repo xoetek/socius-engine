@@ -331,7 +331,13 @@ class TurnRunner(TurnPlayerMixin):
         typed refusal (with candidate keys in the hint) fires unchanged.
         """
         action = payload.get("action")
-        if not isinstance(action, dict) or action.get("type") not in {"SPEAK_TO", "PAY_GOLD"}:
+        if not isinstance(action, dict) or action.get("type") not in {
+            "SPEAK_TO",
+            "PAY_GOLD",
+            "PROPOSE_PARTNERSHIP",
+            "ACCEPT_PARTNERSHIP",
+            "DECLINE_PARTNERSHIP",
+        }:
             return payload, 0
         raw_target = action.get("target_agent_id")
         if not isinstance(raw_target, str) or not raw_target.strip():

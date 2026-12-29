@@ -401,7 +401,10 @@ def test_context_without_questions_is_byte_identical_pin() -> None:
         "DOSTĘPNE\n"
         "LEGENDA: DOSTĘPNE = akcje oferowane teraz z danych swiata "
         "(PRZEDMIOT/AGENT/ZADANIE); MOVE_TO korzysta z wyjsc w MIEJSCE; INTENT sluzy do "
-        "czasownika z tabeli synonimow (akcje typowane sa pierwsze, jedna akcja na ture)\n"
+        "czasownika z tabeli synonimow (akcje typowane sa pierwsze, jedna akcja na ture); "
+        "PROPOSE_PARTNERSHIP/ACCEPT_PARTNERSHIP/DECLINE_PARTNERSHIP to czasowniki zalotow, "
+        "a PARTNER to relacja partnerstwa (|partner = aktywny partner, |propozycja = oczekujaca "
+        "propozycja)\n"
         "AGENT a:barris (Barris)|SPEAK_TO\n"
         "RELACJE\n"
         "AGENT a:barris (Barris)|d=1|vis=PUBLIC|via=PUBLIC\n"
@@ -413,7 +416,7 @@ def test_context_without_questions_is_byte_identical_pin() -> None:
     )
     assert built.text == expected
     assert built.sections["PYTANIA"] == ()
-    assert built.prompt_hash == "2136b08e495d19a905b9ca22aff1a257e75b70d45b50b29020f047da87028f6d"
+    assert built.prompt_hash == "ee8682ad4b07f5e99276d43d83bc7cf01e798d778d16ffbbc268c1aedf5c56a7"
 
 
 def test_system_prompt_carries_question_answer_clause() -> None:

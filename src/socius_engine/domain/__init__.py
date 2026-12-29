@@ -6,10 +6,12 @@ Zero I/O — no driver import anywhere in this package (WF_01).
 from __future__ import annotations
 
 from .actions import (
+    AcceptPartnership,
     ActionBase,
     AgentAction,
     BeginTask,
     CompleteTask,
+    DeclinePartnership,
     Improvise,
     Intent,
     IntentAction,
@@ -18,6 +20,7 @@ from .actions import (
     MemoryProposalKind,
     MoveTo,
     PayGold,
+    ProposePartnership,
     SpeakTo,
     TaskActionStatus,
     WaitAction,
@@ -85,6 +88,8 @@ from .enums import (
     Visibility,
 )
 from .errors import (
+    COURTSHIP_INELIGIBLE_REPAIR_HINT,
+    NO_PROPOSAL_REPAIR_HINT,
     REPAIR_HINTS,
     TARGET_LEFT_REPAIR_HINT,
     ActionBudgetExceeded,
@@ -187,6 +192,12 @@ from .task_fsm import (
     assert_transition,
     can_transition,
 )
+from .trust import (
+    COURTSHIP_WINDOW_TICKS,
+    PARTNER_MIN_AFFINITY,
+    PARTNER_MIN_TRUST,
+    open_courtship_proposal,
+)
 from .validation import ValidationErrorReport, ValidationResult
 from .writes import (
     ValidatedAction,
@@ -197,10 +208,12 @@ from .writes import (
 
 __all__ = [
     # actions
+    "AcceptPartnership",
     "ActionBase",
     "AgentAction",
     "BeginTask",
     "CompleteTask",
+    "DeclinePartnership",
     "Improvise",
     "Intent",
     "IntentAction",
@@ -209,11 +222,17 @@ __all__ = [
     "MemoryProposalKind",
     "MoveTo",
     "PayGold",
+    "ProposePartnership",
     "SpeakTo",
     "TaskActionStatus",
     "WaitAction",
     "find_route",
     "route_edges_from_graph_edges",
+    # courtship/partnership thresholds and pending-proposal window (D99)
+    "COURTSHIP_WINDOW_TICKS",
+    "PARTNER_MIN_AFFINITY",
+    "PARTNER_MIN_TRUST",
+    "open_courtship_proposal",
     # condition DSL and evaluation (D51 I5)
     "TaskCondition",
     "condition_from_props",
@@ -281,7 +300,9 @@ __all__ = [
     "Visibility",
     # errors
     "ActionBudgetExceeded",
+    "COURTSHIP_INELIGIBLE_REPAIR_HINT",
     "Conflict",
+    "NO_PROPOSAL_REPAIR_HINT",
     "ConflictPolicy",
     "ContextOverflow",
     "CypherLeak",

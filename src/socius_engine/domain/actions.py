@@ -21,10 +21,12 @@ from pydantic import (
 )
 
 __all__ = [
+    "AcceptPartnership",
     "ActionBase",
     "AgentAction",
     "BeginTask",
     "CompleteTask",
+    "DeclinePartnership",
     "Improvise",
     "Intent",
     "IntentAction",
@@ -34,6 +36,7 @@ __all__ = [
     "MoveTo",
     "NonEmpty",
     "PayGold",
+    "ProposePartnership",
     "SpeakTo",
     "TaskActionStatus",
     "WaitAction",
@@ -68,6 +71,27 @@ class SpeakTo(ActionBase):
         if isinstance(value, str):
             return value.strip()
         return value
+
+
+class ProposePartnership(ActionBase):
+    """D99: propose courtship through a ``courtship`` Event (no PARTNER edge)."""
+
+    type: Literal["PROPOSE_PARTNERSHIP"]
+    target_agent_id: NonEmpty
+
+
+class AcceptPartnership(ActionBase):
+    """D99: accept a pending proposal and write symmetric ``PARTNER`` edges."""
+
+    type: Literal["ACCEPT_PARTNERSHIP"]
+    target_agent_id: NonEmpty
+
+
+class DeclinePartnership(ActionBase):
+    """D99: decline a pending proposal through a ``courtship_declined`` Event."""
+
+    type: Literal["DECLINE_PARTNERSHIP"]
+    target_agent_id: NonEmpty
 
 
 class InteractWith(ActionBase):
@@ -182,6 +206,9 @@ AgentAction = Annotated[
     | CompleteTask
     | WaitAction
     | PayGold
+    | ProposePartnership
+    | AcceptPartnership
+    | DeclinePartnership
     | Improvise
     | IntentAction,
     Field(discriminator="type"),

@@ -27,6 +27,7 @@ LABEL_RANK: dict[str, int] = {
 TYPE_RANK: dict[str, int] = {
     "LOCATED_IN": 0,
     "KNOWS": 1,
+    "PARTNER": 1,
     MA_DLUG: 2,
     "REQUIRES": 3,
     "ASSIGNED_TO": 4,

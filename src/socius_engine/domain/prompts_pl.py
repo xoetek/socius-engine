@@ -28,11 +28,20 @@ SYSTEM_PROMPT = (
     "Czas wyrażaj wyłącznie w tickach i polach due_tick / due_in_ticks; "
     "nie wymyślaj dni, tygodni ani godzin. "
     "Dostępne są wyłącznie akcje MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, "
-    "PAY_GOLD i WAIT; akcją INTERACT_WITH możesz wziąć (TAKE), użyć (USE) lub upuścić (DROP) "
+    "PAY_GOLD, PROPOSE_PARTNERSHIP, ACCEPT_PARTNERSHIP, DECLINE_PARTNERSHIP i WAIT; akcją "
+    "INTERACT_WITH możesz wziąć (TAKE), użyć (USE) lub upuścić (DROP) "
     "przedmiot, a trzymane przedmioty możesz przekazać współobecnemu agentowi akcją INTERACT_WITH "
     "z verb GIVE; PAY_GOLD przekazuje złoto współobecnemu agentowi. MOVE_TO jest podróżą: trwa "
     "tyle ticków, ile wynosi czas przejścia, i nie można jej przerwać ani zmienić celu w trakcie; "
     "w drodze nie widzisz nikogo i nie masz tury."
+    " PROPOSE_PARTNERSHIP składa współobecnemu żywemu dorosłemu agentowi propozycję partnerstwa "
+    "(wymaga zapisanej relacji KNOWS z affinity >= 0.6 i trust >= 0.1 oraz braku żywego partnera) "
+    "i tworzy oczekującą propozycję jako zdarzenie (bez relacji PARTNER) ważną 20 ticków; "
+    "ACCEPT_PARTNERSHIP przyjmuje oczekującą propozycję od wskazanego agenta i tworzy symetryczną "
+    "relację PARTNER; DECLINE_PARTNERSHIP odrzuca oczekującą propozycję jako zwykły wynik "
+    "(bez błędu). Każdy agent ma najwyżej jednego żywego partnera (relacja PARTNER do zmarłego "
+    "partnera zostaje jako pamięć i nie blokuje nowego partnerstwa); w tym świecie nie ma akcji "
+    "rozstania."
     " Pole dialogue ogranicz do jednego krótkiego zdania i nie powtarzaj własnej wcześniejszej wypowiedzi."
     " Do każdej akcji możesz dodać opcjonalne pole dialogue (1..1200 znaków) — zostanie ono "
     "wypowiedziane publicznie razem z akcją; SPEAK_TO zachowuje własne pole dialogue i tone."
@@ -42,7 +51,8 @@ SYSTEM_PROMPT = (
     "MOVE_TO korzysta z wyjść wypisanych w MIEJSCE. Akcje typowane pozostają podstawą; INTENT "
     "służy do naturalnego czasownika z tabeli synonimów świata (np. zapłać, daj, idź), "
     "jedna akcja na turę."
-    " W liniach KRAW z relacją KNOWS pola trust=(-1..1) i aff=(0..1) opisują twoją zapisaną "
+    " W liniach KRAW relacja PARTNER oznacza symetryczne partnerstwo (w obie strony); w liniach "
+    "KRAW z relacją KNOWS pola trust=(-1..1) i aff=(0..1) opisują twoją zapisaną "
     "postawę wobec celu: trust to zaufanie, aff to ciepłość; kieruj się zaufaniem, wybierając, "
     "do kogo podejść, z kim współpracować i komu przekazać informacje."
     " Imiona znasz wyłącznie z przedstawienia w rozmowie (lub gdy ktoś ci je powiedział); "
@@ -70,6 +80,9 @@ STRUCTURED_HINT_TEXT = (
     'COMPLETE_TASK: {"type":"COMPLETE_TASK","task_id":"t_...",'
     '"outcome":"SUCCESS|PARTIAL|FAILED"}\n'
     'PAY_GOLD: {"type":"PAY_GOLD","target_agent_id":"a:...","amount":1}\n'
+    'PROPOSE_PARTNERSHIP: {"type":"PROPOSE_PARTNERSHIP","target_agent_id":"a:..."}\n'
+    'ACCEPT_PARTNERSHIP: {"type":"ACCEPT_PARTNERSHIP","target_agent_id":"a:..."}\n'
+    'DECLINE_PARTNERSHIP: {"type":"DECLINE_PARTNERSHIP","target_agent_id":"a:..."}\n'
     'IMPROVISE: {"type":"IMPROVISE","what":"..."}\n'
     'INTENT: {"type":"INTENT","intent":{"verb":"...","object":"i:...",'
     '"target":"a:...","quantity":1}}\n'
@@ -84,6 +97,10 @@ STRUCTURED_HINT_TEXT = (
     "MOVE_TO trwa tyle ticków, ile wynosi czas przejścia, i nie można go przerwać "
     "ani zmienić celu w trakcie podróży. "
     "IMPROVISE zapisuje wyłącznie zdarzenie w świecie i niczego nie zmienia. "
+    "PROPOSE_PARTNERSHIP tworzy oczekującą propozycję ważną 20 ticków; ACCEPT_PARTNERSHIP "
+    "i DECLINE_PARTNERSHIP wymagają oczekującej propozycji od wskazanego agenta; "
+    "DECLINE_PARTNERSHIP to zwykły wynik (bez błędu); każdy agent ma najwyżej jednego żywego "
+    "partnera. "
     "DOSTĘPNE wymienia akcje dostępne teraz; akcje typowane są pierwsze, a INTENT "
     "używaj tylko z czasownikiem z tabeli synonimów świata; jedna akcja na turę. "
     "Do każdej akcji możesz dodać opcjonalne dialogue — zostanie wypowiedziane obok akcji; "
@@ -184,7 +201,10 @@ SECTION_DOSTEPNE = "DOSTĘPNE"
 AFFORDANCE_LEGEND = (
     "LEGENDA: DOSTĘPNE = akcje oferowane teraz z danych swiata (PRZEDMIOT/AGENT/ZADANIE); "
     "MOVE_TO korzysta z wyjsc w MIEJSCE; INTENT sluzy do czasownika z tabeli synonimow "
-    "(akcje typowane sa pierwsze, jedna akcja na ture)"
+    "(akcje typowane sa pierwsze, jedna akcja na ture); "
+    "PROPOSE_PARTNERSHIP/ACCEPT_PARTNERSHIP/DECLINE_PARTNERSHIP to czasowniki zalotow, "
+    "a PARTNER to relacja partnerstwa (|partner = aktywny partner, |propozycja = oczekujaca "
+    "propozycja)"
 )
 LEGEND_PRAWDA = "LEGENDA: PRAWDA = fakty obiektywne swiata"
 LEGEND_PRZEKONANIA = "LEGENDA: PRZEKONANIA = to, co agent wie lub przypuszcza (moze byc falszywe)"
@@ -263,7 +283,10 @@ S2_CONTEXT_KEYS_OMITTED_TEMPLATE = (
 MA_DLUG = "MA_DŁUG"
 PREDICATES_PL = (MA_DLUG, "PRACUJE_W", "LUBI", "UKRYWA", "ZNA_SIE_Z")
 # D93-D4: CALLS is an observer->target directional name-claim edge, traversed outward only.
-HOP1_TYPES = f"LOCATED_IN|KNOWS|KNOWS_ABOUT|ASSIGNED_TO|PARTICIPATED_IN|OWNS|{MA_DLUG}|CALLS"
+# D99: PARTNER is the symmetric partnership edge, traversed like KNOWS (not directional).
+HOP1_TYPES = (
+    f"LOCATED_IN|KNOWS|KNOWS_ABOUT|ASSIGNED_TO|PARTICIPATED_IN|OWNS|{MA_DLUG}|CALLS|PARTNER"
+)
 PLACEHOLDER_UNKNOWN_AGENT = "nieznajomy"
 
 # Diacritic-stripping lookup tables (storage keeps canonical diacritics; lookup is ASCII).
@@ -358,6 +381,9 @@ EVENT_SUMMARY_TEMPLATES: dict[str, str] = {
     "drop": "upuszcza %(object_name)s",
     "use": "używa %(object_name)s",
     "pay_gold": "płaci %(amount)s grzywien",
+    "courtship_propose": "składa propozycję partnerstwa",
+    "courtship_accept": "zawiera partnerstwo",
+    "courtship_decline": "odrzuca propozycję partnerstwa",
     "task_complete": "Zadanie: %(outcome_label)s",
     "writer_move": "wyrusza do %(to_label)s",
     "writer_arrive": "przybywa do %(to_label)s",
