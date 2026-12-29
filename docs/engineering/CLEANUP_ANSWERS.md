@@ -1,75 +1,78 @@
 # CLEANUP_ANSWERS
 
+Gate: cleanup-D97
+Verdict: READY
+
 ## Status
 
 ```text
-Gate: cleanup-D96
+Gate: cleanup-D97
 Lifecycle: cleanup (TASKS.md)
-Worktree: .worktrees/chore-d96
-Branch: chore/d96
-Branch base: main @ 524c9ed (`git merge main` -> Already up to date.)
-Cleanup commit: 6303480c983e37dafc7f86989bcdc02a12ab34ab (register/archive); this CLEANUP_ANSWERS.md is the follow-up commit on chore/d96
-Verdict: READY
-Benchmark: neutral — no re-stamp (register/archive/docs only)
+Worktree: .worktrees/chore-d97
+Branch: chore/d97
+Branch base: main @ 4bd2243 (after `git merge main` -> Already up to date.; contains main 4bd2243)
+Cleanup commit: b504d251e138fd7c9cd3fe5d7633f7fbe89def0e (API.md/TECH_DEBT.md/archive); cleanup-D97-R1 remediation: a81ff14f0bf34a18f2713f444764b53ca636c60d; this final CLEANUP_ANSWERS.md handoff/verification commit is on chore/d97 after that
+Verdict note: READY — cleanup-D97-R1 PARTIAL remediated (docs-only stale quoted audit count fixed) and re-verified on a81ff14
+Benchmark: neutral — no re-stamp (docs/register/archive only)
 Waiver: none
 ```
 
-Gate: **post-merge cleanup of D96** (after the Round D96-R2 feature PASS at `11264e8`, merge `bd41147`, merge record `b91918e`, worktree record `524c9ed`). Worktree `.worktrees/chore-d96`, branch `chore/d96`, synced with `main` (`524c9ed`; `git merge main` -> `Already up to date.`). `bash automation/workflow/gate-root.sh --status` reports `Gate: D96`, `Lifecycle: cleanup`, `Branch: chore/d96`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d96`, `Contains main: yes`.
-
-The merged D96 diff (`bd41147^1..bd41147`, 25 files, +2183/−659) is the calendar, clock and day/night-cycle gate: pure derived calendar/night/age helpers, `ClockConfig`/`ClockView`/`clock_for`, validated `days_per_year`/`night_start_hour`/`night_end_hour` settings/env/`.env`/CLI/factory/session/rewind plumbing, digest-excluded `TickReport` clock fields and `WorldStateSnapshot` clock fields, 13 `api.__all__` exports and `API.md` docs, 6 test files (new `tests/unit/test_d96_calendar.py`), and the manifest pair + value-identical mock re-stamp (`benchmarks/results/**`), plus `AUDIT_ANSWERS.md`/`AUDIT_REPORT.md`. No dependency/lockfile, migration, `world/`, `scenarios/`, thesis/DOCX, `benchmarks/harness/`, `tools/` or contract (`TASKS.md`/`BACKLOG.md`/`README.md`) change in the feature diff.
+Gate: **post-merge cleanup of D97** (after the Round D97-R2 feature PASS at `b0ac82e`, merge `e29cfa2`, merge record `0099b44`; worktree `.worktrees/chore-d97`, branch `chore/d97`). The merged D97 diff (`e29cfa2^1..e29cfa2`, 52 files, +9915/−757) is the age, gender and life-stage gate: closed `Gender` enum + required `birth_tick` on `AgentSeed`/`Agent`/seed template, worldgen third RNG stream + regenerated `scenarios/scale-20.json`, demo fixture lifecycle values, derived age/stage rendering in the day header (`godzina`/`noc`) and `AGENT` line (`plec`/`wiek`/`etap`), pure circadian energy rule, `C16_agent_lifecycle`/`INV-17`, the manifest `pair_required` pair + mock re-stamp (`benchmarks/results/**`), tests, and `AUDIT_ANSWERS.md`/`AUDIT_REPORT.md`. No dependency/lockfile, migration, `examples/`, thesis/DOCX, `benchmarks/harness/`, `tools/` or contract (`TASKS.md`/`BACKLOG.md`/`README.md`) change in the feature diff.
 
 ## Clarification / decisions
 
-The deterministic review found that every D96-added or changed `src/` symbol is live or test-pinned (`ruff check`/`mypy --strict` clean; `rg`/AST inspection of every added symbol) and identified five D96 cleanup candidates plus the D96-affected prior rows below. **The approval-queue write is denied in this worktree** — `test -w .runtime/approvals` -> not writable; `node automation/workflow/approvals.mjs request --role cleaner --blocking ...` -> `Error: EPERM: operation not permitted, open '/Users/marcinnisio/Repos/socius-engine/.runtime/approvals/D96.jsonl'` (same constraint as cleanup-D37/D47/D53..D58/D62/D68/D73/D78/D80/D81/D93/D94/D95). Therefore **no ambiguous deletion or refactor was attempted**: every new question below is recorded as `candidate` in `docs/engineering/TECH_DEBT.md` and needs an architect answer via the queue when writable. The cleaner asked the architect via the queue before any ambiguous edit and no answer could be recorded (`EPERM`).
+Deterministic review (`ruff`, `ruff format --check`, `mypy --strict`, clean-env pytest, `make audit`, `gate-root.sh --status`, `check-role-scope.sh`, `git diff --check`, and `rg`/AST inspection of every D97-added or changed symbol) found every D97-added or changed `src/` symbol live or test-pinned. No genuinely dead D97 import/helper/test was found beyond the candidates below. `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks pypi, so they were not run.
+
+**The approval-queue write is denied in this worktree** — `test -w .runtime/approvals` -> not writable; `node automation/workflow/approvals.mjs request --role cleaner --blocking ...` -> `Error: EPERM: operation not permitted, open '/Users/marcinnisio/Repos/socius-engine/.runtime/approvals/D97.jsonl'` (same constraint as cleanup-D37/D47/D53..D58/D62/D68/D73/D78/D80/D81/D93/D94/D95/D96). Therefore **no ambiguous deletion or refactor was attempted**: every new question below is recorded as `candidate` in `docs/engineering/TECH_DEBT.md` and needs an architect answer via the queue when writable. The cleaner asked the architect via the queue before any ambiguous edit and no answer could be recorded (`EPERM`).
 
 | TD | Question / intent (architect decision needed) | Decision | Rationale |
 |---|---|---|---|
-| TD-301 | Align `Settings` clock field defaults (`days_per_year=20`, `night_start_hour=21`, `night_end_hour=5`) with the `domain.day_clock` constants (`DAYS_PER_YEAR`/`NIGHT_START_HOUR`/`NIGHT_END_HOUR`) or document fixed defaults? | **candidate (not changed)** | Value-equal today; using shared constants is a source refactor and the approval-queue write is denied (`EPERM`). Same class as TD-064. |
-| TD-302 | Consolidate the repeated calendar/night-window validation across `Settings` validators, `create_engine`, `socius run` and `TickEngine.__init__`? | **candidate (not changed)** | Three-layer fail-closed validation is intentional hardening (same class as TD-094/TD-110); sharing one validator is a source refactor needing approval. |
-| TD-303 | Should `WorldStateSnapshot` share clock defaults with `ClockView`, and should `TraceView.world_state()` persist the full `ClockConfig` on the trace instead of assuming the default calendar/night window when `clock_config` is omitted? | **candidate (not changed)** | API/schema decision; D96 audit non-blocking observation and D96-D4 document the explicit-`clock_config` requirement. Carrying the config is behavioural/API work. |
-| TD-304 | Replace `clock_for`'s per-helper revalidation/recomputation with a single pass over the validated `ClockConfig`? | **candidate (not changed)** | Pure-helper cost is small and tests pin equality; single-pass derivation is a source refactor needing approval. |
-| TD-305 | Share the eight clock fields/comments across `ClockView`/`TickReport`/`WorldStateSnapshot` or trim the repeated per-field digest comments? | **candidate (not changed)** | A shared model/mixin changes report/view/API surface; comment trimming/source consolidation needs approval. |
-| TD-105 | D96 consolidated/renamed the env sources to `_IntEnvSource`/`_IntDotEnvSource` for all four integer clock fields — does the remaining duplicated `prepare_field_value`/private `_init_state` forwarding stay a candidate? | **candidate (updated, not changed)** | D96 removed the per-field `ticks_per_day` duplication but kept the shared duplicated pair; the private-hook refactor still needs a future config code gate. |
-| TD-107 | D96 added `ClockConfig`/`ClockView`/`clock_for` — does the central value-object row narrow to parameter threading? | **candidate (updated, not changed)** | D96 centralises derivation; constructors/helpers still thread three calendar params + `ticks_per_day`; row notes the narrowed residual (also TD-304). |
-| Existing candidates | prior open rows | **candidate (unchanged decisions)** | Cleanup-D96 provides no new approval for any prior candidate. |
+| TD-307 | Deduplicate the verbatim `birth_tick` bool/int validator in `domain/models.py:101-106`, `domain/ontology.py:137-142` and the same guard in `domain/day_clock.py:269-270`? | **candidate (not changed)** | Value-equal today; sharing one validator across the pydantic models and `day_clock` is a source refactor and the approval-queue write is denied (`EPERM`). |
+| TD-308 | Should generated `birth_tick` values stay calibrated to the default 20/20 clock when a fixture is run with custom `--ticks-per-day`/`--days-per-year` (rendering then yields different ages/stages), or be documented/reinterpreted? | **candidate (not changed)** | Behaviour/contract decision, not a cleanup edit; default 20/20 is exact and pinned by `test_d97_age_gender_lifecycle.py`. |
+| TD-309 | Keep or trim the new test-pinned-only `ContextBuilder.days_per_year`/`night_start_hour`/`night_end_hour` properties (`context_builder.py:196-209`)? | **candidate (not changed)** | Public builder convenience surface; removal is an interface/test decision needing approval. |
+| TD-310 | Replace the D97 source-text assertions in `tests/unit/test_d97_age_gender_lifecycle.py:111-119,470-478` (`_NODE_TEMPLATES` string checks and static C16 query-text checks) with behavioural/parsed assertions? | **candidate (not changed)** | Test-depth/brittleness improvement (same class as TD-099), not a cleanup deletion; needs a future test/code gate. |
+| Existing candidates | prior open rows | **candidate (unchanged decisions)** | Cleanup-D97 provides no new approval for any prior candidate. |
 
 ## Removed / changed
 
-- `docs/engineering/TECH_DEBT.md` (`6303480`):
-  - Registered **TD-301..TD-305** as `candidate` (all not changed; approval queue unwritable `EPERM`).
-  - Updated D96-affected evidence: **TD-105** (`_IntEnvSource`/`_IntDotEnvSource`, settings lines, test pin range), **TD-107** (`ClockConfig`/`ClockView`/`clock_for` partial centralisation), **TD-048**/**TD-149**/**TD-220**/**TD-280** (`day_clock.py` refs and bare clause refs), **TD-240** (deadline-check bare ref and stale sed evidence corrected to current `step`/`run_tick` and commit/dispatch blocks).
-  - Refreshed D96-shifted line/sed refs in 48 active candidate rows (exact old -> new list in the cleanup-D96 review section), including engine/view/run/settings/day_clock/decision/tick_engine/API.md and the affected tests; historical `Dxx-shifted from` chains were left as recorded and the pre-existing stale beyond-EOF TD-127 `tick_engine.py:1178-1203` was left unrepaired (`tick_engine.py` is now 792 lines).
-  - Moved the cleanup-D95 review block verbatim from the live register to the archive in a `## D95 review (cleanup of merged D95 — archived by cleanup-D96)` section and appended the cleanup-D96 review section. Live table: **209 rows** = **204 `candidate`** + 3 `closed-by-note` + 2 `done`; archive closed rows **90**.
-- `docs/engineering/archive/TECH_DEBT-HISTORY.md` (`6303480`): appended the cleanup-D95 review block verbatim under the new heading.
-- `docs/engineering/CLEANUP_ANSWERS.md`: this cleanup-D96 handoff (follow-up commit on `chore/d96` above `6303480`).
+- `docs/engineering/TECH_DEBT.md` (`b504d25`):
+  - Registered **TD-307..TD-310** as `candidate` (all not changed; approval queue unwritable `EPERM`).
+  - Updated D97-affected evidence/prose: **TD-107** (D97 threads calendar/night-window values into `ContextBuilder`; refs refreshed), **TD-302** (adds the D97 `ContextBuilder.__init__` validation layer and refs), **TD-105** (`test_d57_clock_granularity.py` range), plus shifted current line/sed refs in **TD-048**, **TD-060**, **TD-064**, **TD-103**, **TD-106**, **TD-108**, **TD-125**, **TD-127**, **TD-134**, **TD-149**, **TD-150**, **TD-153**, **TD-159**, **TD-163**, **TD-164**, **TD-172**, **TD-176**, **TD-177**, **TD-192**, **TD-218**, **TD-220**, **TD-221**, **TD-233**, **TD-235**, **TD-274**, **TD-280**, **TD-283**, **TD-284**, **TD-291**, **TD-296**, **TD-300**, **TD-304**, **TD-305** from the D97 delta `e29cfa2^1..e29cfa2`. Also fixed the previously stale bare TD-280 refs (`:351` -> `:597`, `:410-411` -> `:416-417`, `:495,504,509` -> `:501,510,515`).
+  - Corrected pre-existing stale `API.md` line refs in **TD-117**, **TD-119**, **TD-122**, **TD-123**, **TD-124**, **TD-133**, **TD-138** to current post-edit sections.
+  - Moved the cleanup-D96 review block verbatim from the live register to `docs/engineering/archive/TECH_DEBT-HISTORY.md` and appended the cleanup-D97 review section. Live table: **214 rows** = **209 `candidate`** + 3 `closed-by-note` + 2 `done`; archive closed rows **90**.
+- `docs/engineering/archive/TECH_DEBT-HISTORY.md` (`b504d25`): appended the cleanup-D96 review block verbatim under `## D96 review (cleanup of merged D96 — archived by cleanup-D97)`.
+- `docs/engineering/API.md` (`b504d25`, lines 364-366): replaced the stale D96 sentence "No prompt text changed (the rendered `DZIEN` line stays day + phase only)" with the D97-accurate note that D97 later extended the rendered `DZIEN` line with `godzina`/`noc` and the `AGENT` line with `plec`/`wiek`/`etap` (explicitly assigned to cleanup by the D97-R2 audit).
+- `docs/engineering/CLEANUP_ANSWERS.md`: this cleanup-D97 handoff (follow-up commits on `chore/d97` above `b504d25`: handoff `ec10908`, remediation `a81ff14`, and this final verification/handoff commit), refreshed for the cleanup-D97-R1 remediation and final tool/test/audit re-run.
+- **cleanup-D97-R1 remediation (docs-only, `TECH_DEBT.md:251`):** replaced the stale quoted dead-ref count `1808 path-like tokens checked in 33 docs; 30 allowlisted/historical` in the cleanup-D97 review block with the exact `make audit` output on the remediated tree (`1819 path-like tokens checked in 33 docs; 26 allowlisted/historical`), as required by `AUDIT_REPORT.md` (No other blocker; no source, test, decision, candidate or ref-refresh change).
 - **No `src/`, test, tooling/harness, benchmark, dependency, generated-artefact, fixture, thesis/DOCX, contract (`TASKS.md`, `BACKLOG.md`), `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change, and no source deletion/refactor or public API/schema change.**
 
 ## Why safe
 
-- The cleanup diff is docs/register/archive-only; `make audit` reports both bench rows `stamped 08bc4f52b6e81cb4059f335029df3704c02c78df; benchmark-neutral cleanup since (tests/imports/deletions) benchmarks/results/{summary,ablations/summary}.csv` — benchmark-neutral, no re-stamp needed.
-- No production symbol, test, query or harness behaviour changed; no candidate was deleted or refactored without approval (approval queue unwritable — `EPERM` on `.runtime/approvals/D96.jsonl`).
-- D96 additions were checked with `rg`/AST inspection and the full suite: helpers/`ClockConfig`/`ClockView`/`clock_for` feed `TickEngine`/`WorldStateSnapshot`/exports/tests; settings env decoding/validators feed setup; factory/CLI/session/rewind validation is pinned; all eight clock fields are populated and pinned; no dead D96 import, unused private helper or dead D96 test was found beyond the recorded candidates.
-- Register edits preserve history: the removed D94/D95 review blocks remain in `docs/engineering/archive/TECH_DEBT-HISTORY.md`, closed rows were untouched (no closures), and prior candidate decisions were not promoted.
+- The cleanup diff is docs/register/archive-only; `make audit` reports both bench rows `stamped f47806b5d3134c741ff6a99b1b92fc5d0fbb6ada; only docs/artefacts changed since benchmarks/results/{summary,ablations/summary}.csv` — benchmark-neutral, no re-stamp needed (`git diff --name-only f47806b..HEAD -- src tests benchmarks/harness` is empty).
+- No production symbol, test, query or harness behaviour changed; no candidate was deleted or refactored without approval (approval queue unwritable — `EPERM` on `.runtime/approvals/D97.jsonl`).
+- D97 additions were checked with `rg`/AST inspection and the full unit/contract/e2e suite: `Gender`/fields/seed template feed seeding, C16 and prompt rendering; `age_days`/`life_stage_for`/`hour_of_day`/`is_night` feed header/`AGENT` rendering; `is_night` feeds `character_tick`; worldgen third stream feeds fixtures; C16 registration feeds `CHECK_QUERIES`/`RULES`/`CHECKS`. No dead D97 import, unused private helper or dead D97 test was found beyond the recorded candidates.
+- Register/archive edits preserve history: the removed D96 review block remains verbatim in `docs/engineering/archive/TECH_DEBT-HISTORY.md`, closed rows were untouched, and prior candidate decisions were not promoted. The `API.md` edit is a stale-doc wording correction only, explicitly assigned by the D97 audit; it adds no executable behaviour and changes no benchmark or prompt bytes.
 
 ## Tests / audit
 
-Run in `.worktrees/chore-d96` (branch `chore/d96`, base `main` @ `524c9ed`; `git merge main` -> `Already up to date.`), after the register/archive edits:
+Run in `.worktrees/chore-d97` (branch `chore/d97`, base `main` @ `4bd2243`; `git merge main` -> `Already up to date.`), after the register/archive/API edits and again after the cleanup-D97-R1 remediation:
 
-- `bash automation/workflow/gate-root.sh --status` -> `Gate: D96`, `Lifecycle: cleanup`, `Branch: chore/d96`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d96`, `Contains main: yes`, `Clean: yes` before the commit.
+- `bash automation/workflow/gate-root.sh --status` -> `Gate: D97`, `Lifecycle: cleanup`, `Branch: chore/d97`, `Worktree: /Users/marcinnisio/Repos/socius-engine/.worktrees/chore-d97`, `Contains main: yes`.
 - `.venv/bin/ruff check .` -> `All checks passed!`
-- `.venv/bin/ruff format --check .` -> `347 files already formatted`
-- `MYPY_CACHE_DIR=/tmp/chore-d96-mypy .venv/bin/mypy --strict src/socius_engine` -> `Success: no issues found in 116 source files`
-- `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` -> `2306 passed, 1 skipped in 22.28s` (the named loopback-bind skip).
-- `make audit` -> `audit: 0 fail, 0 warn, 12 info` (bench rows `stamped 08bc4f52b6e81cb4059f335029df3704c02c78df; benchmark-neutral cleanup since (tests/imports/deletions)`; dead-ref `1761 path-like tokens checked in 33 docs; 26 allowlisted/historical`; gate-status `README gate-status block matches 137 closed gates`).
-- `bash automation/workflow/check-role-scope.sh cleaner main` -> `check-role-scope: OK (cleaner, base=main)`; `git diff --check` clean.
-- `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks pypi, so they were not run; `rg`/AST inspection of every D96-added or changed symbol was used instead.
+- `.venv/bin/ruff format --check .` -> `350 files already formatted`
+- `MYPY_CACHE_DIR=/tmp/chore-d97-mypy .venv/bin/mypy --strict src/socius_engine` -> `Success: no issues found in 116 source files`
+- `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` -> `2338 passed, 1 skipped in 25.90s` (the named loopback-bind skip; re-run after the remediation).
+- `make audit` (re-run after the cleanup-D97-R1 remediation and current handoff edit) -> `audit: 0 fail, 0 warn, 12 info` (both bench rows `stamped f47806b5d3134c741ff6a99b1b92fc5d0fbb6ada; only docs/artefacts changed since benchmarks/results/{summary,ablations/summary}.csv`; dead-ref `1819 path-like tokens checked in 33 docs; 26 allowlisted/historical`; gate-status `README gate-status block matches 140 closed gates`).
+- `bash automation/workflow/check-role-scope.sh cleaner main` passed at `b504d25`; on the remediation tree it reports only the auditor's `docs/engineering/AUDIT_REPORT.md` (committed on `chore/d97` after `main`, not a cleaner edit); `git diff --check` clean.
+- `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks pypi, so they were not run; `rg`/AST inspection of every D97-added or changed symbol was used instead.
 - Integration/concurrency suites were not re-run in cleanup (docs/register/archive-only diff; no `src/` or test change).
 
 ## Remaining candidates
 
-- New D96 candidates: **TD-301..TD-305** (see table above; all `candidate`, awaiting an architect decision via the approval queue when writable).
-- D96-affected prior candidates: **TD-105** (env source rename/generalisation), **TD-107** (ClockConfig/ClockView partial centralisation), **TD-048**/**TD-149**/**TD-220**/**TD-280** (day_clock line shifts), **TD-240** (deadline-check/sed refs), plus all other open `candidate` rows (TD-008..TD-300 not resolved here).
+- New D97 candidates: **TD-307..TD-310** (see table above; all `candidate`, awaiting an architect decision via the approval queue when writable).
+- D97-affected prior candidates: refreshed refs/notes listed above; all other open `candidate` rows (TD-008..TD-306 not resolved here) remain unchanged candidates.
+- Pre-existing stale-beyond-EOF references noted in earlier reviews remain unrepaired.
 
 ## Handoff
 
-CLEANUP READY — commit `6303480c983e37dafc7f86989bcdc02a12ab34ab` (cleanup-D96 register/archive commit on `chore/d96`; this `CLEANUP_ANSWERS.md` handoff is the follow-up commit on `chore/d96`). Auditor: audit against `TECH_DEBT.md` and this file. Architect/human: answer the TD-301..TD-305 candidates and confirm TD-105/TD-107 wording when the approval queue is writable; no `src/`/test change was made and no merge or push was performed by the cleaner.
+CLEANUP READY — cleanup-D97-R1 remediation commit `a81ff14f0bf34a18f2713f444764b53ca636c60d` on `chore/d97` above `ec10908` (cleanup-D97 API/register/archive commit `b504d251e138fd7c9cd3fe5d7633f7fbe89def0e`; this final `CLEANUP_ANSWERS.md` handoff/verification is the follow-up commit on `chore/d97`), fixing the only PARTIAL blocker in `AUDIT_REPORT.md` (stale `make audit` count quote in `TECH_DEBT.md:251`). Auditor: audit against `TECH_DEBT.md` and this file. Architect/human: answer the TD-307..TD-310 candidates when the approval queue is writable; no `src/`/test change was made and no merge or push was performed by the cleaner.
