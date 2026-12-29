@@ -20071,3 +20071,274 @@ and memory) promoted.** Board: 141 closed gates.
 
 ---
 
+---
+
+# D98 (active) — old-age death and memory (Living world roadmap #3)
+
+**Purpose.** D97 gave agents a birth tick and a derived life stage; the `elder` stage (≥ 55 y) is
+currently cosmetic. D98 adds the first real consequence of the calendar: a **deterministic
+old-age mortality rule** (a pure function of a seed-derived roll + age threshold, rolled once per
+day — **no other death causes in this gate**), and the engine-driven write path that turns a
+death into graph state: `status='dead'` + `died_tick`, closed `LOCATED_IN`, cleared journey
+props, a witnessed `death` Event at the location, dropped gold/items, open tasks reassigned to a
+co-located living adult when one exists else `failed`, and `KNOWS`/`CALLS` kept as memory. Dead
+agents stop being activated, planned, character-ticked, S2-rotated and player-woken; actions by
+or against a dead agent are refused with a typed code (`E_AGENT_DEAD`), a bound `Player` keeps
+the binding and gets a typed refusal, and `at(agent, …)` conditions go false by construction.
+Fresh pre-D98 read-only survey in [`SRC_SURVEY.md`](../SRC_SURVEY.md) § "Latest survey — 2026-12-29".
+**Touches `src/` → full cleaner → auditor cleanup after merge.**
+
+**Decisions (architect, 2026-12-29 at promotion under the owner's standing delegation):**
+
+- **D98-D1 — boundary.** Writes: `src/socius_engine/domain/enums.py` (`EventKind.DEATH`),
+  `domain/errors.py` (`E_AGENT_DEAD`), `domain/models.py` (`Agent.died_tick`),
+  `domain/writes.py` (`WriteActionKind` + `"death"`), `domain/character.py` or a new
+  `domain/mortality.py` (the pure rule), `graph/cypher/write/T28_death.cypher` (new),
+  `graph/cypher/checks/C17_*.cypher` (+ `C18_*` if a second check is added),
+  `graph/writer.py` (kind wiring + the commit-time dead guard),
+  `graph/cypher/read/activation_signals.cypher` (`status = 'alive'` filter),
+  `orchestrator/tick_constants.py` (namespace/lease owner), a new `orchestrator/tick_deaths.py`
+  (or the `tick_world` mixin), `orchestrator/tick_engine.py`, `tick_world.py`, `tick_turns.py`,
+  `tick_player.py`, `tick_arrivals.py` (as needed), `orchestrator/validators.py` (actor/target
+  `E_AGENT_DEAD`), `domain/invariants.py` + `orchestrator/consistency.py` (check registration),
+  `docs/engineering/API.md` **only if** an exported symbol changes, `tests/**`,
+  `benchmarks/results/**` (mock re-stamp), `docs/engineering/AUDIT_ANSWERS.md`.
+  `ImplementerWrite: benchmarks/results` (bench-stamp rule). No `examples/**`, no
+  `migrations/**` (props are schemaless and `V002` already indexes `a.status`), no
+  `automation/**`/`.pi/**`/`tools/**`/`Makefile`, no `README.md`/`TASKS.md`/`BACKLOG.md`/
+  `TECH_DEBT.md`, no thesis/DOCX, no new dependency, no new setting.
+- **D98-D2 — template id `T28_death.cypher`.** BACKLOG row 3 names `T26_death.cypher`, but
+  `read/T26_speak_target_present.cypher` and several write templates through `T27` already exist
+  (survey) — a `T26_` write template would collide with the read registry convention. The new
+  write template is **`T28_death.cypher`**; record the reconciliation in the evidence.
+- **D98-D3 — the mortality rule (pure, deterministic, old age only).** A pure function (e.g.
+  `domain/mortality.py`) taking the session seed, the tick, the agent key and its `birth_tick`
+  (plus `ticks_per_day`/`days_per_year`), returning a bool. Rolled **once per day** (only at a
+  day boundary; a dead agent is never rolled again) and keyed so the result depends only on
+  `(seed, day, agent_key)` — via `simulation/rng.py` `derive_seed(session_seed, day, "death")`
+  plus the agent key — **never on draw order, wall time or mutable state**, so replay/rewind
+  recomputes identical deaths. Only `elder`s (≥ 55 y) are eligible; the per-day probability rises
+  with age (declare the small table/curve in the module docstring and pin it in tests; e.g. a
+  base hazard at 55 rising to a high hazard at 85+). No starvation/accident/illness/violence
+  deaths in this gate. Keep `scenarios/scale-20.json` **byte-identical** (the roll is runtime
+  only — no fixture change, no schema change).
+- **D98-D4 — the death write (one template, one commit, engine-driven).** Follow the
+  arrival-pass precedent (`tick_arrivals.py:22-158`): build `ValidatedAction(kind="death")` and
+  `gatekeeper.commit_turn(strict_graph_version=False, turn_namespace=…, lease_owner=…)`; the
+  template is `T28_death.cypher` with the Agent CAS (`_VERSION_GUARDED`, `_GUARD_BY_KIND`) and
+  **not** lease-guarded (like `character_tick`). In one transaction it must: (a) set
+  `status='dead'`, `died_tick=$tick`; (b) close any open `LOCATED_IN` edge of the dead agent
+  (`valid_to_tick=$tick`, version bump, updated_tick); (c) clear all five journey props
+  (`moving_from`, `moving_to`, `arrival_tick`, `travel_ticks`, `moving_path`) so `C05` stays
+  green; (d) write a `death` Event (`EventKind.DEATH = "death"`) at the agent's location with the
+  witness pattern of `T2_speak.cypher:41-52` (co-located living agents get
+  `PARTICIPATED_IN {role:'witness'}`, the dead agent `role:'actor'`), summary/visibility like the
+  other engine events, `source='system'`; (e) zero the agent's `gold` and bulk-drop every owned
+  item at the location (close `OWNS`, `owner_*` NULL, `visibility='PUBLIC'`, open `LOCATED_IN` to
+  the location — the `T18_drop_item` body); (f) open tasks assigned to the dead agent
+  (`open`/`in_progress`/`blocked`): if a co-located **living adult** exists, reassign both the
+  `ASSIGNED_TO` edge and `Task.assignee_key` to the deterministic pick (lowest agent key among
+  co-located living adults — `ORDER BY a.key LIMIT 1`), else set the task `status='failed'` and
+  close `ASSIGNED_TO` (INV-10 / `C08` must hold either way); (g) leave `KNOWS`, `CALLS` and any
+  family ties untouched (memory). Death runs in the same tick **before** activation/planner/
+  character/S2 (the arrival-pass slot), so the same tick already sees the agent as dead; if the
+  agent is in transit (`moving_to` set, no open `LOCATED_IN`) the death location is the last known
+  location and the journey props are cleared (declare and test the case).
+- **D98-D5 — dead agents are skipped, the roster stays static.** `self.agents` remains the static
+  identity list (manifest/digest stability); one shared helper/filter (e.g. living = read
+  `status`/`died_tick` per tick) excludes dead agents from: the active scheduler and
+  `fail_closed_plan` (`tick_engine.py:406-413`), `_routine_records` (`tick_turns.py:242-259`),
+  the character tick and daily planner (`tick_world.py:185,312`), the S2 pool
+  (`tick_engine.py:749-757` + `_s2_located_agents:101-107`), the player forced wake
+  (`tick_player.py:33-71`), and `activation_signals.cypher` (graph-side `status = 'alive'`
+  filter). Dead agents are not rendered as active participants; the prompt text itself is
+  **unchanged** (no `status` fragment in `AGENT` — see D98-D8). `AgentStatus.ABSENT` stays
+  reserved/unused (record the decision).
+- **D98-D6 — typed refusals.** Add `ErrorCode.E_AGENT_DEAD` (`domain/errors.py`, with a repair
+  hint): an actor that is dead cannot act and an action **targeting** a dead agent is refused
+  typed at validation (beside the `E_IN_TRANSIT` guard, `validators.py:626-641`, and in the
+  target loop `:671-706`) with a commit-time backstop in `writer._apply` (race-safe, like the
+  `T26_speak_target_present` guard, `writer.py:288-306`). A `Player` bound to a dead agent keeps
+  the binding and gets a typed refusal receipt (`reason` = the code, `api/engine.py:622/820`
+  precedent) rather than a crash or a silent drop. `at(agent, loc)` conditions go false once
+  `LOCATED_IN` is closed — pin with a test; `item_at`/`item_owned`/`debt_amount` unaffected.
+- **D98-D7 — consistency checks.** New `C17_agent_death.cypher` (INV-18): every `:Entity:Agent`
+  with `status='dead'` has `died_tick IS NOT NULL`, `died_tick <= world tick`,
+  `died_tick >= birth_tick`, and no open `LOCATED_IN` / no transit props; and every
+  `status='alive'` agent has `died_tick IS NULL`. New `C18_agent_dead_tasks.cypher` (INV-19): no
+  open (`open`/`in_progress`/`blocked`) task has an open `ASSIGNED_TO` edge to a dead agent.
+  Register both in `domain/invariants.py` (`INVARIANTS`, `CHECKS` → `range(1, 19)`) and
+  `orchestrator/consistency.py` (`RULES`), with integration tests: clean graph green, and
+  deliberate violations (dead without `died_tick`, dead with open `LOCATED_IN`, open task
+  assigned to a dead agent) reported.
+- **D98-D8 — digest and manifest.** No `TickReport` field is added unless it is digest-excluded
+  (`deterministic_digest()` exclude set, `decision.py:650-701`); if any field must be added,
+  record the exclude-set entry and prove the digest does not move on a no-death run. Prefer **no
+  new `TickReport` field** (deaths are graph state + `death` Events + the consistency checks).
+  **No prompt/schema change** → the manifest pair is expected **neutral** (`verdict: mock_restamp`,
+  no provider pair); if any manifest hash moves, **stop and report a BLOCKED handoff** (an
+  unintended prompt change). Mock re-stamp per the bench-stamp rule (the diff adds executable
+  `src/` lines). `tests/e2e/test_determinism.py` (10-tick no-repository loop) and
+  `scenarios/scale-20.json` byte identity must stay green/unchanged.
+- **D98-D9 — out of scope.** Other death causes (starvation, accident, illness, violence);
+  D99 courtship/partnership; D100 intimacy/conception; D101 pregnancy/birth/childhood and any
+  dynamic roster; D102 worksite founding; D103 observability, metrics and demo; prompt changes
+  (a `status`/death cue in `AGENT` or day header); `examples/**`; migrations; new settings;
+  `AgentStatus.ABSENT` semantics.
+
+**Tasks.**
+
+- **D98-T1** — model/enums/errors: `died_tick` on `Agent`, `EventKind.DEATH`, `E_AGENT_DEAD`,
+  `WriteActionKind` `"death"` (D98-D1, D2, D6) + tests.
+- **D98-T2** — pure mortality rule (D98-D3) + determinism/replay tests (same seed+day ⇒ same
+  death; different day/key ⇒ independent; only elders eligible; boundary ages).
+- **D98-T3** — `T28_death.cypher` + writer kind wiring + the engine death pass at the
+  arrival-pass slot (D98-D4) + integration tests on a real graph (status, died_tick, closed
+  `LOCATED_IN`, cleared journey props, `death` Event + witnesses, gold zeroed + items dropped,
+  task reassigned / failed, `KNOWS`/`CALLS` intact, `C05`/`C08`/`C17`/`C18` green).
+- **D98-T4** — dead-agent exclusions in scheduler/planner/character/S2/player/activation
+  (D98-D5) + tests (a dead agent is never activated, planned, ticked, rotated or woken).
+- **D98-T5** — typed refusals (validator + writer backstop + player receipt) and `at(...)` after
+  death (D98-D6) + tests.
+- **D98-T6** — consistency checks `C17`/`C18` + registration + integration violation tests
+  (D98-D7).
+- **D98-T7** — manifest eligibility (expect neutral/`mock_restamp`), mock re-stamp, evidence in
+  `AUDIT_ANSWERS.md` (A1–A8).
+
+**Acceptance (binding).**
+
+- **A1** — model/enums/errors evidence: `file:line` for `Agent.died_tick`, `EventKind.DEATH`,
+  `E_AGENT_DEAD`, `WriteActionKind` `"death"`, with unit tests for validation/closed sets.
+- **A2** — mortality rule evidence: the pure function, its declared hazard curve/table, and
+  tests: determinism (same seed+day+key ⇒ identical result; independent of draw order), only
+  elders eligible, age-threshold behaviour, and a recorded **count** of deaths in a defined
+  sample (a zero is a negative result); replay/rewind recomputes the same deaths.
+- **A3** — death-write evidence: `T28_death.cypher` (every clause cited), writer kind wiring, the
+  engine pass call site (tick phase), and an integration test on a real Neo4j graph covering
+  every D98-D4 item (status/died_tick, closed `LOCATED_IN`, five journey props cleared, `death`
+  Event + witnesses + `source`, gold zeroed, items dropped at the location, task reassigned to a
+  co-located living adult else `failed`, `KNOWS`/`CALLS` intact, transit-death case).
+- **A4** — exclusion evidence: `file:line` for each skip site (scheduler, routine records,
+  character tick, planner, S2 pool, player wake, activation signals) and tests that a dead
+  agent is exercised nowhere (counts recorded).
+- **A5** — refusal evidence: validator actor + target guards, the writer backstop, the player
+  receipt, the `at(...)` false-after-death test, and a typed-code test for each path.
+- **A6** — consistency evidence: `C17`/`C18` text + registration, clean-graph green and each
+  deliberate violation reported (integration).
+- **A7** — digest/manifest/gates: no digest move on a no-death run (or the exclude-set entry),
+  `scenarios/scale-20.json` byte-identical, manifest eligibility record (`verdict`, reasons,
+  changed hashes — expected neutral), mock re-stamp, `make test-fast`, `make lint`,
+  `make typecheck`, `make test-prompts`, `make audit` 0 fail, integration/concurrency, and
+  baseline-fails evidence for every new test.
+- **A8** — scope proof: allowed paths only (`ImplementerWrite: benchmarks/results` respected;
+  `check-role-scope.sh` OK); no `examples/**`, no migration, no prompt change, no new setting.
+
+**Evidence format.** claim + `file:line` + test name + exact command + its output; baseline-fails
+evidence for each new test (state the pre-gate result); `make audit` output (`0 fail`); scope
+proof; every count stated, a zero recorded as a negative result.
+
+**Out of scope.** see D98-D9.
+
+**Definition of done.** A1–A8 hold; old age is the only death cause and it is a pure,
+seed-deterministic, once-per-day roll for elders; a death is one engine-driven `T28_death`
+commit that sets `status='dead'` + `died_tick`, closes `LOCATED_IN`, clears the journey props,
+writes a witnessed `death` Event at the location, drops gold/items, reassigns or fails open
+tasks, and keeps `KNOWS`/`CALLS`; dead agents are skipped everywhere they used to act; actions
+by/against a dead agent refuse typed (`E_AGENT_DEAD`) including a bound player's receipt;
+`at(...)` goes false; `C17`/`C18` keep the invariant; no digest move, no manifest move, no prompt
+change, `scenarios/scale-20.json` byte-identical; all gates green; the auditor's PASS closes D98.
+
+**Files to read.** `src/socius_engine/domain/enums.py:65-110`, `domain/errors.py:55-118`,
+`domain/models.py:75-110`, `domain/writes.py:21-49`, `domain/character.py:1-120`,
+`domain/day_clock.py:263-290`, `domain/conditions.py:159-217`, `domain/decision.py:636-716`,
+`simulation/rng.py:24-60`, `graph/seed.py:54-76`, `graph/writer.py:35-113,288-306,896-1009`,
+`graph/cypher/write/T19_arrive.cypher`, `T2_speak.cypher`, `T18_drop_item.cypher`,
+`T18_move.cypher`, `T6_task_claim.cypher`, `T20_transfer_gold.cypher`,
+`graph/cypher/read/activation_signals.cypher`, `graph/cypher/checks/C05_location_cardinality.cypher`,
+`C08_assignment_mismatch.cypher`, `C16_agent_lifecycle.cypher`, `domain/invariants.py:120-160`,
+`orchestrator/consistency.py:19-40`, `orchestrator/tick_arrivals.py:22-158`,
+`orchestrator/tick_world.py:126-271,288-393`, `orchestrator/tick_engine.py:101-107,168,406-426,604-612,726-757`,
+`orchestrator/tick_turns.py:242-296`, `orchestrator/tick_player.py:33-71`,
+`orchestrator/validators.py:587-706`, `orchestrator/tick_constants.py:24-41`,
+`api/engine.py:451-500,622,820`, `tests/e2e/test_determinism.py:15-32`,
+`tests/unit/test_d97_age_gender_lifecycle.py:124-160`,
+`docs/engineering/SRC_SURVEY.md` § "Latest survey — 2026-12-29",
+`docs/engineering/BACKLOG.md` § "Living world roadmap" (row 3).
+
+## D98 acceptance and merge record (architect, Round D98-R1 PASS)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D98-R1 (`Gate: D98`), audited commit
+`f99e3e48a6660239acc55a48c672fd765a94151d`, branch tip
+`2f60eb47a342b24847be79931e947fbe2c376b24` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`. First-round PASS.
+
+**What shipped (D98-D1..D8; `src/` + tests, manifest neutral, mock re-stamp, no pair).**
+`domain/mortality.py`: pure `old_age_death(session_seed, tick, agent_key, birth_tick, *,
+ticks_per_day, days_per_year)` with a declared monotonic `HAZARD_TABLE` (55–59 0.002 … 85+ 0.20),
+elder-only, day-boundary guard, draw keyed only on `(seed, day, agent_key)` via
+`derive_seed(seed, day, "death")` + `rand_key` (`:5-38,45-53,65-101`). `Agent.died_tick`,
+`EventKind.DEATH`, `ErrorCode.E_AGENT_DEAD`, `WriteActionKind` `"death"`.
+`graph/cypher/write/T28_death.cypher` (one transaction): CAS Agent guard (not lease-guarded),
+`status='dead'`, `died_tick=$tick`, `gold=0` (`:17`); location resolution open stay →
+`moving_from` → latest closed (`:21-42`); close open `LOCATED_IN` (`:45-50`); clear all five
+journey props (`:54-55`); `death` Event (`kind='death'`, PUBLIC, `source='system'`, actor +
+co-located living witnesses + `OCCURRED_AT`, `:58-77`); close `OWNS`, clear owner props,
+`visibility='PUBLIC'`, items relocated (`:81-108`); deterministic heir `ORDER BY heir.key ASC
+LIMIT 1` reassigning `ASSIGNED_TO` + `Task.assignee_key` or failing the task (`:112-149`); no
+clause touches `KNOWS`/`CALLS`/family ties. Writer `_death_params` (`writer.py:493-516`) +
+dispatch (`:1089-1090`). Engine pass `orchestrator/tick_deaths.py:80-140` (arrival-pass slot
+before arrivals/OBSERVE/activation, `tick_engine.py:343-344`), namespace/lease owner in
+`tick_constants.py:34-35`. Exclusions: static roster kept; shared `_living_agents()`
+(`tick_lifecycle.py:18-20`) + `_dead_agents` (cleared on replay reset `:40-41`); scheduler
+`tick_engine.py:422-425`, forced wake `:430`/`tick_player.py:40`, dead dialogue target not queued
+`tick_player.py:234`, routine records `tick_turns.py:259`, character tick `tick_world.py:185-192`,
+planner `:315`, S2 pool `tick_engine.py:762-770`, `activation_signals.cypher:4` (`a.status =
+'alive'`). Refusals: `E_AGENT_DEAD` in `SemanticValidator` (actor + target) with a writer
+backstop and a bound-player receipt. Checks: `C17_agent_death.cypher` (INV-18: dead ⇔
+`died_tick` set, `<= tick`, `>= birth_tick`, no open `LOCATED_IN`/transit) and
+`C18_agent_dead_tasks.cypher` (INV-19: no open task assigned to a dead agent), registered in
+`domain/invariants.py` (`CHECKS` → `range(1,19)`) + `orchestrator/consistency.py` `RULES`.
+
+**Evidence highlights.** Mortality sample: 100 aged-90 agents, seed 42, day 1 → **19 deaths**
+(same 100 aged-54 over 5 days → **0 deaths**, recorded negative); replay/reseed reproduces the
+identical death Event (`tests/integration/test_d98_death.py::test_death_pass_recomputes_identical_death_after_fresh_reseed`);
+integration: full death state on a real Neo4j graph, dead-agent activation-signal exclusion.
+New tests fail on a main-only snapshot (unit 15/16 — one documented predicate pin — integration
+9/9) and pass on the audited branch (16/16 + 9/9). **Manifest neutral:** `ab-d98-manifests/base.json`
+sha256 `67df60b3…` equals `ab-d97-manifests/new.json`; `diff -u base new` empty; eligibility
+reproduces `verdict: "mock_restamp"`, `pair_required: false`, `changed_hashes: []`; mock re-stamp
+`75572f83…` (30 + 40 rows, value-equal after stripping `commit`/`wall_s`); `scenarios/scale-20.json`
+byte-identical (`sha256 9e2843f8…` on both). No `TickReport` field added (`decision.py` untouched)
+→ no digest move.
+
+**Checks (auditor round, from the worktree).** `make test-fast` green (includes
+`tests/e2e/test_determinism.py`), integration + concurrency green on `:7688`, `make lint` 354
+files, `make typecheck` 118 + 2 files, `make test-prompts` PASS, `make audit` 0 fail, 0 warn, 12
+info; scope `check-role-scope.sh implementer main` OK; diff = `src/**`, `tests/**`,
+`benchmarks/results/**` (mock re-stamp + `ab-d98-manifests`), `AUDIT_ANSWERS.md`.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my835zr0-7e7a` (`--gate D98`),
+`--by human`, note: owner standing delegation 2026-12-27; `merge-gate.sh
+--require-human-approval feature/d98-old-age-death` → `OK`, rc=0.
+
+**Merge record (no post-merge audit).** Merge commit
+`f559a6d9d3e88117a6fa701947296dcf1ab1a0e9` (`--no-ff` of `feature/d98-old-age-death` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d98-old-age-death^{tree}
+# 2421266e8cb8db6a7ecf660d76a1aedd7b19a8e4 == 2421266e8cb8db6a7ecf660d76a1aedd7b19a8e4 (identical)
+$ git diff --name-status f99e3e4..2f60eb4
+M	docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `3fd8826..f559a6d`.
+
+**Post-merge.** `.worktrees/d98-old-age-death` removed; branch `feature/d98-old-age-death`
+deleted; `.worktrees/chore-d98` (branch `chore/d98`) created; **cleanup-D98 opened** (D98 touches
+`src/` → full cleaner → auditor cleanup). Next after cleanup-D98: Living world roadmap **D99**
+(romance: attraction, courtship, partnership — the first consent/relation-edge gate).
+
+---
+
