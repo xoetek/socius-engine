@@ -11,8 +11,8 @@ Lifecycle: cleanup (TASKS.md)
 Worktree: .worktrees/chore-d97
 Branch: chore/d97
 Branch base: main @ 4bd2243 (after `git merge main` -> Already up to date.; contains main 4bd2243)
-Cleanup commit: b504d251e138fd7c9cd3fe5d7633f7fbe89def0e (API.md/TECH_DEBT.md/archive); this CLEANUP_ANSWERS.md handoff and the cleanup-D97-R1 remediation were committed on chore/d97 after that
-Verdict: READY — cleanup-D97-R1 PARTIAL remediated (docs-only stale quoted audit count fixed)
+Cleanup commit: b504d251e138fd7c9cd3fe5d7633f7fbe89def0e (API.md/TECH_DEBT.md/archive); cleanup-D97-R1 remediation: a81ff14f0bf34a18f2713f444764b53ca636c60d; this final CLEANUP_ANSWERS.md handoff/verification commit is on chore/d97 after that
+Verdict: READY — cleanup-D97-R1 PARTIAL remediated (docs-only stale quoted audit count fixed) and re-verified on a81ff14
 Benchmark: neutral — no re-stamp (docs/register/archive only)
 Waiver: none
 ```
@@ -42,7 +42,7 @@ Deterministic review (`ruff`, `ruff format --check`, `mypy --strict`, clean-env 
   - Moved the cleanup-D96 review block verbatim from the live register to `docs/engineering/archive/TECH_DEBT-HISTORY.md` and appended the cleanup-D97 review section. Live table: **214 rows** = **209 `candidate`** + 3 `closed-by-note` + 2 `done`; archive closed rows **90**.
 - `docs/engineering/archive/TECH_DEBT-HISTORY.md` (`b504d25`): appended the cleanup-D96 review block verbatim under `## D96 review (cleanup of merged D96 — archived by cleanup-D97)`.
 - `docs/engineering/API.md` (`b504d25`, lines 364-366): replaced the stale D96 sentence "No prompt text changed (the rendered `DZIEN` line stays day + phase only)" with the D97-accurate note that D97 later extended the rendered `DZIEN` line with `godzina`/`noc` and the `AGENT` line with `plec`/`wiek`/`etap` (explicitly assigned to cleanup by the D97-R2 audit).
-- `docs/engineering/CLEANUP_ANSWERS.md`: this cleanup-D97 handoff (follow-up commit on `chore/d97` above `b504d25`), refreshed for the cleanup-D97-R1 remediation.
+- `docs/engineering/CLEANUP_ANSWERS.md`: this cleanup-D97 handoff (follow-up commits on `chore/d97` above `b504d25`: handoff `ec10908`, remediation `a81ff14`, and this final verification/handoff commit), refreshed for the cleanup-D97-R1 remediation and final tool/test/audit re-run.
 - **cleanup-D97-R1 remediation (docs-only, `TECH_DEBT.md:251`):** replaced the stale quoted dead-ref count `1808 path-like tokens checked in 33 docs; 30 allowlisted/historical` in the cleanup-D97 review block with the exact `make audit` output on the remediated tree (`1819 path-like tokens checked in 33 docs; 26 allowlisted/historical`), as required by `AUDIT_REPORT.md` (No other blocker; no source, test, decision, candidate or ref-refresh change).
 - **No `src/`, test, tooling/harness, benchmark, dependency, generated-artefact, fixture, thesis/DOCX, contract (`TASKS.md`, `BACKLOG.md`), `README.md`, `AUDIT_REPORT.md` or `AUDIT_ANSWERS.md` change, and no source deletion/refactor or public API/schema change.**
 
@@ -61,8 +61,8 @@ Run in `.worktrees/chore-d97` (branch `chore/d97`, base `main` @ `4bd2243`; `git
 - `.venv/bin/ruff check .` -> `All checks passed!`
 - `.venv/bin/ruff format --check .` -> `350 files already formatted`
 - `MYPY_CACHE_DIR=/tmp/chore-d97-mypy .venv/bin/mypy --strict src/socius_engine` -> `Success: no issues found in 116 source files`
-- `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` -> `2338 passed, 1 skipped in 25.91s` (the named loopback-bind skip; re-run after the remediation).
-- `make audit` (re-run after the cleanup-D97-R1 remediation) -> `audit: 0 fail, 0 warn, 12 info` (both bench rows `stamped f47806b5d3134c741ff6a99b1b92fc5d0fbb6ada; only docs/artefacts changed since benchmarks/results/{summary,ablations/summary}.csv`; dead-ref `1819 path-like tokens checked in 33 docs; 26 allowlisted/historical`; gate-status `README gate-status block matches 140 closed gates`).
+- `env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider` -> `2338 passed, 1 skipped in 25.90s` (the named loopback-bind skip; re-run after the remediation).
+- `make audit` (re-run after the cleanup-D97-R1 remediation and current handoff edit) -> `audit: 0 fail, 0 warn, 12 info` (both bench rows `stamped f47806b5d3134c741ff6a99b1b92fc5d0fbb6ada; only docs/artefacts changed since benchmarks/results/{summary,ablations/summary}.csv`; dead-ref `1819 path-like tokens checked in 33 docs; 26 allowlisted/historical`; gate-status `README gate-status block matches 140 closed gates`).
 - `bash automation/workflow/check-role-scope.sh cleaner main` passed at `b504d25`; on the remediation tree it reports only the auditor's `docs/engineering/AUDIT_REPORT.md` (committed on `chore/d97` after `main`, not a cleaner edit); `git diff --check` clean.
 - `vulture`/`deptry`/`pip-audit` are not installed in `.venv` and the sandbox blocks pypi, so they were not run; `rg`/AST inspection of every D97-added or changed symbol was used instead.
 - Integration/concurrency suites were not re-run in cleanup (docs/register/archive-only diff; no `src/` or test change).
@@ -75,4 +75,4 @@ Run in `.worktrees/chore-d97` (branch `chore/d97`, base `main` @ `4bd2243`; `git
 
 ## Handoff
 
-CLEANUP READY — cleanup-D97-R1 remediation commit on `chore/d97` above `ec10908` (cleanup-D97 API/register/archive commit `b504d251e138fd7c9cd3fe5d7633f7fbe89def0e`; this `CLEANUP_ANSWERS.md` handoff is in the same follow-up chain on `chore/d97`), fixing the only PARTIAL blocker in `AUDIT_REPORT.md` (stale `make audit` count quote in `TECH_DEBT.md:251`). Auditor: audit against `TECH_DEBT.md` and this file. Architect/human: answer the TD-307..TD-310 candidates when the approval queue is writable; no `src/`/test change was made and no merge or push was performed by the cleaner.
+CLEANUP READY — cleanup-D97-R1 remediation commit `a81ff14f0bf34a18f2713f444764b53ca636c60d` on `chore/d97` above `ec10908` (cleanup-D97 API/register/archive commit `b504d251e138fd7c9cd3fe5d7633f7fbe89def0e`; this final `CLEANUP_ANSWERS.md` handoff/verification is the follow-up commit on `chore/d97`), fixing the only PARTIAL blocker in `AUDIT_REPORT.md` (stale `make audit` count quote in `TECH_DEBT.md:251`). Auditor: audit against `TECH_DEBT.md` and this file. Architect/human: answer the TD-307..TD-310 candidates when the approval queue is writable; no `src/`/test change was made and no merge or push was performed by the cleaner.
