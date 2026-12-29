@@ -20007,3 +20007,67 @@ Living world roadmap **D98** (old-age death and memory) — promote after a fres
 
 ---
 
+---
+
+## cleanup-D97 acceptance and merge record (architect, cleanup Round cleanup-D97-R2 after R1 PARTIAL)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round cleanup-D97-R2 (`Gate: cleanup-D97`), audited
+commit `7b69dc58286e79878c381a0461fd1ea909d8c055`, branch tip
+`d756cf279d4027487092a084d0844dca4e7a768a` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/register/archive/API-doc only).
+
+**Round cleanup-D97-R1 PARTIAL and remediation.** R1 found one docs-only evidence blocker: the
+cleanup-D97 review block appended to `TECH_DEBT.md:251` quoted `make audit` dead-ref as `1808
+path-like tokens checked in 33 docs; 30 allowlisted/historical` while the audited tree printed
+`1818 … 26 allowlisted/historical` (same self-referential class as cleanup-D95 R1). Remediation
+`a81ff14` corrected the quote (now `1819 … 26` on the final tree) and the cleaner re-verified
+(`c654a00`) → R2 PASS, no findings.
+
+**Cleanup scope.** Docs/register/archive/API-doc-only (`API.md`, `CLEANUP_ANSWERS.md`,
+`TECH_DEBT.md`, `archive/TECH_DEBT-HISTORY.md`): **TD-307** (`birth_tick` bool/int validator
+duplicated across `models.py`, `ontology.py`, `day_clock.py`), **TD-308** (generated `birth_tick`
+values calibrated to the default 20/20 clock — behaviour when custom clock flags are used),
+**TD-309** (`ContextBuilder` new clock properties), **TD-310** (source-text vs behavioural D97
+test assertions) registered as `candidate`; 47 touched rows refreshed; `API.md:364` corrected to
+the D97-D5 prompt reality (the D96 "no prompt text changed" sentence was stale); cleanup-D96
+review block moved verbatim into `archive/TECH_DEBT-HISTORY.md`. No `src/`, tests, benchmarks,
+examples, world, scenarios, migration or contract change.
+
+**Conductor-parse lesson (architect, `7b69dc5`).** After remediation the loop kept re-running
+the cleaner instead of routing to the auditor: `next_action` reads the **last** `Verdict:` line
+of `CLEANUP_ANSWERS.md` (`read_last_field`), and the cleaner's post-remediation handoff carried a
+second annotated line `Verdict: READY — cleanup-D97-R1 PARTIAL remediated (…) and re-verified on
+a81ff14`, which never equals `READY`. The architect paused the loop, confirmed the extra cleaner
+pass had changed nothing (worktree clean at `c654a00`), reworded that line to `Verdict note: …`
+(one `Verdict:` line remains, line 4 `READY`), committed `7b69dc5` on `chore/d97` and resumed →
+step 6 routed to the auditor. **Rule:** evidence files carry exactly one `Verdict:`/`Status:`
+line; annotations must use a different label.
+
+**Checks (auditor round).** `make audit` 0 fail, 0 warn, 12 info (dead-ref 1819 in 33 docs, 25
+allowlisted/historical; gate-status block matches 140 closed gates); lint/format/mypy strict
+clean; `make test-fast` 2338 passed, 1 skipped; scope `check-role-scope.sh cleaner main` OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my81g9l0-b00a` (`--gate
+cleanup-D97`), `--by human`, note: owner standing delegation 2026-12-27;
+`merge-gate.sh --require-human-approval chore/d97` → `OK`, rc=0.
+
+**Merge record (no post-merge audit).** Merge commit
+`0021bd5267340f13d0e1f5f6d6a19ab2e98b27ca` (`--no-ff` of `chore/d97` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d97^{tree}
+# 31e37dd68841c5f26bfd9c7fecf2b8a907a3300f == 31e37dd68841c5f26bfd9c7fecf2b8a907a3300f (identical)
+$ git diff --name-status 7b69dc5..d756cf2
+M	docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `4bd2243..0021bd5`.
+
+**Post-merge.** `.worktrees/chore-d97` removed; branch `chore/d97` deleted; cleanup-D97 merged
+— **the Living world roadmap continues: fresh read-only `/survey-src`, then D98 (old-age death
+and memory) promoted.** Board: 141 closed gates.
+
+---
+
