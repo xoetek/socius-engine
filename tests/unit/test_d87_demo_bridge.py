@@ -377,6 +377,15 @@ def test_health_reports_replay_mode_and_tick(replay: _ReplayServer) -> None:
     assert set(payload) == set(base) | {
         "uptime_s",
         "world_day",
+        # D96-a: the eight forwarded clock keys (world_day stays as an alias of day).
+        "day",
+        "year",
+        "day_of_year",
+        "season",
+        "holiday",
+        "phase",
+        "hour_of_day",
+        "is_night",
         "trace_bytes",
         "rss_mb",
         "tokens",
@@ -416,6 +425,15 @@ def test_feed_cursor_paging_and_row_shape(replay: _ReplayServer) -> None:
         "status",
         "degraded",
         "ticks_per_day",
+        # D96-a: the eight forwarded clock keys on every feed row.
+        "day",
+        "year",
+        "day_of_year",
+        "season",
+        "holiday",
+        "phase",
+        "hour_of_day",
+        "is_night",
         "active",
         "deferred",
         "duration_ms",
@@ -524,6 +542,15 @@ def test_world_fixture_source_and_deterministic_layout(replay: _ReplayServer) ->
         "agents",
         "knows",
         "layout",
+        # D96-a: the eight forwarded clock keys.
+        "day",
+        "year",
+        "day_of_year",
+        "season",
+        "holiday",
+        "phase",
+        "hour_of_day",
+        "is_night",
     }
     assert payload["world_source"] == "fixture"
     assert payload["tick"] == 2
@@ -603,7 +630,22 @@ def test_layout_for_is_deterministic_for_single_and_empty() -> None:
 def test_society_shape_and_demo_local_metrics(replay: _ReplayServer) -> None:
     status, payload = _get_json(replay.http, "/api/society")
     assert status == 200
-    assert set(payload) == {"trust", "tasks", "speech", "activation", "s2"}
+    assert set(payload) == {
+        "trust",
+        "tasks",
+        "speech",
+        "activation",
+        "s2",
+        # D96-a: the eight forwarded clock keys.
+        "day",
+        "year",
+        "day_of_year",
+        "season",
+        "holiday",
+        "phase",
+        "hour_of_day",
+        "is_night",
+    }
     assert payload["trust"] == {"edges": 19, "density": 0.05, "mean_degree": 0.95}
     assert set(payload["tasks"]) == {
         "open",

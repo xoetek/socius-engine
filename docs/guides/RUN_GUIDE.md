@@ -280,7 +280,15 @@ ticks_completed, ticks_requested`) and adds:
 
 ```text
 uptime_s              seconds since the bridge started (float)
-world_day             engine day numbering, tick // ticks_per_day + 1 (0 when tick < 0)
+world_day             compatibility alias of the forwarded clock day (0 when tick < 0)
+day                   engine day number for the viewed tick (D96 clock)
+year                  calendar year
+day_of_year           day index within the year (1-based)
+season                "wiosna" | "lato" | "jesien" | "zima"
+holiday               holiday key (e.g. "boze_narodzenie") or null
+phase                 "rano" | "poludnie" | "wieczor" | "noc"
+hour_of_day           0..23 (derived from the tick + ticks_per_day)
+is_night              true when the tick falls inside the night window
 trace_bytes           current trace.jsonl size in bytes (0 when absent)
 rss_mb                process RSS in MiB (sysfs/statm or stdlib resource; null if unavailable)
 tokens                reported S1 tokens counted so far (0 in replay / mock)
@@ -291,6 +299,11 @@ tokens_counted_scope  "s1" (System 2 usage is not counted)
 player                bound participant client id (e.g. "alice")
 bound_agent           agent key the participant controls (e.g. "agent_0000")
 ```
+
+The eight D96 clock keys (`day`, `year`, `day_of_year`, `season`, `holiday`, `phase`,
+`hour_of_day`, `is_night`) are the same on feed rows, `/api/world` and `/api/society`, and always
+describe the **viewed tick** (see the bridge contract below). `world_day` is kept only as a
+compatibility alias of `day` (0 when `tick < 0`, like the rest of the clock on an empty trace).
 
 **How long can it run?** A bounded mock soak at `scenarios/scale-20.json` (seed 42, 420 ticks,
 `--tick-pause 0`, `--ticks 420`, no provider cost) completed in **102.1 s** (0.24 s/tick; 410/420
@@ -328,6 +341,43 @@ accumulate; the slider does not snap back), and the scrub horizon stays the full
 `0..maxTick` regardless of where playback was paused. Playback stops at `maxTick`; `Play` at
 `maxTick` restarts from `minTick`. A degraded replay tick renders the degraded marker without
 throwing (null/malformed turn-world fields are ignored).
+
+#### Clock theme (D96-a)
+
+Both views are themed from the **forwarded clock of the viewed tick** — one source of truth: the
+live feed row / `/api/health`, the replay scrub row from `/api/feed?tick=N`, or the matching
+`/api/world` / `/api/society` payload for that tick. Neither view re-derives the day from
+`ticks_per_day` anymore; the tick pill appends `(day N)` from the forwarded clock and a `clock`
+header pill shows `day N · y<year> · HH:00 · <season>[ · night][ · <holiday>]` (or `–` when no
+clock data is present).
+
+The theme is a pure function `themeForClock(clock)` — no `Math.random`, no `Date.now`, so the same
+tick + clock always paints the same result:
+
+| Clock input | Visual effect |
+|---|---|
+| `is_night` / `hour_of_day` | night overlay (deeper in deep night 23:00–04:00) + lamp/glyph intensity |
+| `season: "wiosna"` | blossom / green palette |
+| `season: "lato"` | warm sun palette |
+| `season: "jesien"` | leaves palette |
+| `season: "zima"` | snow / bare trees / frost palette |
+| `holiday: "boze_narodzenie"` | decorated tree + festive lights on the map, festive panel tint |
+| any other `holiday` | light decorations + festive panel tint |
+
+It is applied as CSS custom properties on `:root` (`--sky`, `--ground`, `--panel-tint`,
+`--holiday-tint`, `--night-overlay`, `--season-accent`; sky/panel tints on body/header/aside/cards)
+and as canvas draw hooks: the town2d seasonal layer, holiday layer and lamp glyphs (rooms and agent
+halos), plus a night-overlay pass at the end of the draw loop below the bubble lane; the society
+view applies the same palette in a backdrop/theme layer of its trust-graph canvas. Decorations add
+no canvas text, so the D88-D5 bubble cap (3), the D88-D6 trust-graph label cap and label
+legibility are unchanged. A tick/payload with no clock data renders the default dark theme without
+crashing; scrubbing across a season/holiday boundary changes the theme and a future tick's clock
+never leaks into an earlier view.
+
+Live and replay agree: live mode forwards the engine's `clock_config`; replay derives one config
+from settings (`ticks_per_day`, `days_per_year`, `night_start_hour`, `night_end_hour` — still
+env-driven, no new CLI flag). Trace rows without clock keys (pre-D96) are derived with
+`clock_for(tick, clock_config)`; both paths agree for the same tick + config.
 
 ### Rewind and continue (live)
 
@@ -442,15 +492,22 @@ back/forward to any tick.
 ```text
 GET  /api/health                       {ok, mode, tick, session_id, running, paused, stopped,
                                        ticks_completed, ticks_requested, rewind_count, uptime_s,
-                                       world_day, trace_bytes, rss_mb, tokens, stopped_reason,
-                                       max_wall_minutes, max_tokens, tokens_counted_scope,
-                                       player, bound_agent}
+                                       world_day, day, year, day_of_year, season, holiday, phase,
+                                       hour_of_day, is_night, trace_bytes, rss_mb, tokens,
+                                       stopped_reason, max_wall_minutes, max_tokens,
+                                       tokens_counted_scope, player, bound_agent}
 GET  /api/feed?after=-1&limit=100      {cursor, rows: [{tick, status, degraded, ticks_per_day,
-                                       active, deferred, duration_ms, agents, commands, s2,
-                                       conflicts}]}                  (invalid -> 400)
+                                       day, year, day_of_year, season, holiday, phase,
+                                       hour_of_day, is_night, active, deferred, duration_ms,
+                                       agents, commands, s2, conflicts}]}   (invalid -> 400)
 GET  /api/feed?tick=N                  {row}  (404 tick_not_found; tick+after -> 400)
-GET  /api/world[?tick=N]               {world_source, tick, locations, routes, agents, knows, layout[, world_approximation, world_approximation_detail]}          (tick: graph-at-tick | fixture-derived)
-GET  /api/society[?tick=N]             {trust, tasks, speech, activation, s2} (sliced to <= N)
+GET  /api/world[?tick=N]               {world_source, tick, day, year, day_of_year, season,
+                                       holiday, phase, hour_of_day, is_night, locations, routes,
+                                       agents, knows, layout[, world_approximation, world_approximation_detail]}          (tick: graph-at-tick | fixture-derived)
+GET  /api/society[?tick=N]             {trust, tasks, speech, activation, s2, day, year,
+                                       day_of_year, season, holiday, phase, hour_of_day, is_night}
+                                       (sliced to <= N; still no `tick` field — its clock is the
+                                        viewed/slice tick)
 POST /api/control                      {"action": "pause"|"resume"|"step"|"stop"} -> {ok, state}
                                        (invalid -> 400 bad_action; step while running -> 409 not_paused;
                                         replay -> 409 replay_mode; stopped say/act -> 409 stopped)
@@ -465,10 +522,22 @@ POST /api/act                          {"action": {...}} -> PlayerReceipt (ratio
 GET  /, /town2d/, /society/           static views
 ```
 
+Clock forwarding (D96-a): every payload above carries the eight D96 clock keys (`day`, `year`,
+`day_of_year`, `season`, `holiday`, `phase`, `hour_of_day`, `is_night`), always describing the
+**viewed/slice tick**; on `/api/health`, `world_day` is a **compatibility alias of `day`** (no
+longer a separate hand-computed value). Per-tick source rule: the trace row's own engine-derived
+D96 clock wins when the row carries a consistent clock (D96+ traces, e.g. one recorded with a
+non-default calendar); otherwise — pre-D96 rows without clock keys, or a stale default-only row —
+the bridge derives with `clock_for(tick, clock_config)`. Both agree for the same tick + config. On
+an empty trace (`tick = -1`) the clock is zero/empty (`day=0`, `year=0`, `day_of_year=0`,
+`season=""`, `phase=""`, `holiday=null`, `hour_of_day=0`, `is_night=false`) and `world_day=0`.
+
 ### Known limits
 
 - The demos are read-only consumers, not a thesis deliverable; the core stays headless and
-  `socius view --tui` remains accepted-and-discarded.
+  `socius view --tui` remains accepted-and-discarded. The clock theme (D96-a) is demo-only and
+  cosmetic: the forwarded clock values are read-only derived observability (digest-excluded), and
+  no clock state is stored or fed back into the engine.
 - Indefinite demo runs keep per-tick state and the trace in memory/on disk without retention
   (disclosed above); `--max-tokens` counts S1 usage only (`tokens_counted_scope: "s1"`).
 - No auth and localhost bind only (`127.0.0.1`); do not expose the port.
