@@ -20389,3 +20389,273 @@ $ make audit
 
 ---
 
+---
+
+# D99 (active) — romance: attraction, courtship, partnership (Living world roadmap #4)
+
+**Purpose.** The living world has ages, stages and death (D97/D98) but no relationships beyond
+`KNOWS` trust/affinity. D99 adds a real relationship layer above `KNOWS`: a symmetric
+**`PARTNER`** relation reached only through **agent-driven courtship** — a two-step handshake of
+decisions (an offer and an accept), gated on both agents being co-located living adults with
+enough affinity/trust, with a **decline as a normal, non-degrading outcome**, one active partner
+per living agent, and a consistency check that keeps the graph honest. Fresh pre-D99 read-only
+survey in [`SRC_SURVEY.md`](../SRC_SURVEY.md) § "Latest survey — 2026-12-29". **Prompt/schema change
+→ `pair_required` + recorded pair. Touches `src/` → full cleaner → auditor cleanup after merge.**
+
+**Decisions (architect, 2026-12-29 at promotion under the owner's standing delegation):**
+
+- **D99-D1 — boundary.** Writes: `domain/actions.py` (three new action models + union),
+  `domain/writes.py` (`WriteActionKind`), `domain/enums.py` (new `EventKind` members),
+  `domain/errors.py` (new typed codes + repair hints), `domain/trust.py` (courtship threshold
+  constants), `domain/prompts_pl.py` (`SYSTEM_PROMPT` clause, `STRUCTURED_HINT_TEXT` shapes,
+  `HOP1_TYPES` + the KRAW explanation, affordance legend if needed),
+  `graph/cypher/write/T29_partner.cypher` (+ event template(s) as needed), `graph/writer.py`
+  (kind wiring + params), `orchestrator/gatekeeper.py`, `orchestrator/validators.py`
+  (`KNOWN_ACTION_TYPES`, reference/self-target fields, the courtship gates),
+  `orchestrator/context_builder.py` (affordance lines, `PARTNER`/proposal rendering),
+  `orchestrator/turn_envelope.py` (`_ACTION_FIELDS`/`_TARGET_FIELD_BY_TYPE`/`_ALIASES`),
+  `graph/serializer.py` (`TYPE_RANK` for `PARTNER`), `graph/cypher/checks/C19_partner.cypher`,
+  `domain/invariants.py` (`INVARIANTS`, `CHECKS` → `range(1, 20)`), `orchestrator/consistency.py`
+  (`RULES`), `docs/engineering/API.md` (action contract / decision envelope), `tests/**`,
+  `benchmarks/results/**` (manifest pair, recorded pair, mock re-stamp),
+  `docs/engineering/AUDIT_ANSWERS.md`. `ImplementerWrite: benchmarks/results` (bench-stamp rule).
+  No `examples/**`, `world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `.pi/**`,
+  `tools/**`, `Makefile`, `README.md`/`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`, thesis/DOCX, no new
+  dependency, no new setting.
+- **D99-D2 — the relation: symmetric `PARTNER` edge (two directed edges, one template).**
+  Partnership is written as **both** directed edges `(a)-[:PARTNER {since_tick, version,
+  valid_from_tick}]->(b)` and `(b)-[:PARTNER {since_tick, …}]->(a)` in one template/transaction
+  (deterministic order), mirroring `KNOWS` so outgoing-edge rendering (`KRAW src|TYPE|tgt|…`,
+  `context_builder.py:1425-1442`) shows a partner to each side. `PARTNER` joins `HOP1_TYPES`
+  (`prompts_pl.py:266`) and `TYPE_RANK` (`graph/serializer.py:27-41`); the prompt's KRAW
+  explanation gains the `PARTNER` line. No edge props beyond `since_tick` (+ the `version`/
+  `valid_from_tick` convention if the template writes them).
+- **D99-D3 — the courtship handshake: three typed actions, no stored pending node.**
+  1. **`PROPOSE_PARTNERSHIP { target_agent_id }`** — commits a `courtship` proposal **Event**
+     (new `EventKind`, PUBLIC at the location, actor/target/witness pattern like `T2_speak`/
+     `T20_transfer_gold`) and **no** `PARTNER` edge.
+  2. **`ACCEPT_PARTNERSHIP { target_agent_id }`** — accepts a pending proposal from
+     `target_agent_id`; commits the `PARTNER` edges + a `partnership` Event in one turn.
+  3. **`DECLINE_PARTNERSHIP { target_agent_id }`** — commits a `courtship_declined` Event and no
+     edge; **a decline is a normal committed outcome, never an `E_*` refusal** (so degraded-rate
+     and metrics stay clean — the D98/`dropped_proposals` precedent).
+  **Pending-proposal derivation** (no stored node, same idiom as `_question_lines`): a proposal is
+  open for the accepter iff a `courtship` proposal Event from `target` to the actor exists within
+  `COURTSHIP_WINDOW_TICKS` (a new constant beside `QUESTION_WINDOW_TICKS`, declared e.g. 20) and
+  no later `partnership`/`courtship_declined` Event exists between the pair. A stale or missing
+  proposal is a typed refusal for accept/decline (`E_NO_PROPOSAL`).
+  **Eligibility gates** for proposing and accepting (enforced in `SemanticValidator`, re-checked
+  in the gatekeeper and as a Cypher backstop in the template): both agents **alive**
+  (`E_AGENT_DEAD`), **co-located** (`E_NOT_CO_LOCATED`), **not children** (age ≥ 16 y — reuse
+  `age_days`/`life_stage_for`/`ADULT_AGE_YEARS`, `day_clock.py:263-291`), **neither already
+  partnered to a living agent**, and (for the proposal) **relationship thresholds** met:
+  `affinity ≥ PARTNER_MIN_AFFINITY` and `trust ≥ PARTNER_MIN_TRUST` — constants in
+  `domain/trust.py` beside `TRUST_DEAL_FLOOR` (declare values, e.g. 0.6 / 0.1, and pin them).
+  A threshold/precondition miss is a **typed, repairable refusal** (`E_COURTSHIP_INELIGIBLE`, hint
+  names the failing condition) — distinct from a decline. Self-target stays `E_SELF_TARGET`.
+  No kinship/consent-by-blood rules in D99 (kinship is not tracked until D101 — D99-D8).
+- **D99-D4 — affordance is advisory, validity is enforced.** `_affordance_lines`
+  (`context_builder.py:1041-1131`) renders the courtship verb(s) only for co-located living
+  adults that meet the gate (plus a partner/pending marker where the slice supports it), but
+  every hard rule of D99-D3 lives in validator + gatekeeper + template (the D52/D98 lesson).
+- **D99-D5 — death does not close a partnership (memory), so exclusivity is scoped to the
+  living.** D98's `T28_death` deliberately keeps `KNOWS`/`CALLS`/family ties; by the same rule a
+  `PARTNER` edge to a dying agent stays as memory (no `T28_death` change in this gate).
+  Therefore **"one active partner" counts only living partners**: a living agent may have one
+  `PARTNER` edge to another living agent; an edge to a dead partner does not block a later
+  partnership. Declared explicitly and pinned by a test (the D98 interaction the survey flagged).
+  Breakup/divorce is **out of scope** (D99-D8).
+- **D99-D6 — consistency check `C19_partner.cypher` (INV-20).** Every `PARTNER` edge:
+  **symmetric** (both directions exist with the same `since_tick`), `since_tick <= world tick`,
+  both endpoints are `:Entity:Agent`, and **at most one `PARTNER` edge per living agent to
+  another living agent** (a dead partner's edge may persist, D99-D5). Register in
+  `domain/invariants.py` (`INVARIANTS` + `CHECKS` → `range(1, 20)`) and
+  `orchestrator/consistency.py` (`RULES`), with integration tests: clean graph green, deliberate
+  violations reported (one-directional edge, `since_tick` in the future, two living partners).
+- **D99-D7 — prompt change, manifest, pair, digest.** The new actions enter `SYSTEM_PROMPT` +
+  `STRUCTURED_HINT_TEXT` (`prompts_pl.py:17-80`), the affordance line, the `HOP1_TYPES`/KRAW
+  rendering (`PARTNER`) and repair texts as needed — one atomic prompt/schema change → the
+  manifest moves (`action_schema_sha256`, `structured_hint_sha256`, `system_prompt_sha256`,
+  `mock_context_sha256.*`) → **`pair_required` + a recorded provider pair** (base `263de1c`
+  pre-run by the architect — D99-D10 — vs post at the implementation commit, 80 ticks, seed 42,
+  `deepseek-flash`, `dirty=false`). Mock re-stamp per the bench-stamp rule. **No new `TickReport`
+  field** (partnerships are graph state + Events + digest-excluded `TurnDiagnostics`); if a field
+  must be added it is digest-excluded and the digest must not move on a no-courtship run.
+- **D99-D8 — out of scope.** Intimacy/conception (D100); pregnancy/birth/childhood (D101);
+  kinship/incest rules (no kinship data until D101); worksite founding (D102); observability,
+  society metrics, demo rendering and verification run (D103); a breakup/divorce action; other
+  relationship types (friendship/rivalry); jealousy/attraction dynamics beyond the declared
+  thresholds; `examples/**`; migrations; new settings; any `T28_death` change.
+- **D99-D9 — disclosed test pins that move by design.** The exact affordance strings
+  (`tests/unit/test_d52_affordances_intent.py:254,294,352,377,417`,
+  `test_d73_identity_naming.py:141,163`, `test_d93_speech_truth.py:343-344`,
+  `tests/integration/test_d52_affordances_intent.py:277`), the action-field table
+  (`tests/unit/test_d21_prompt_contract.py:28-36`), the `PAY_GOLD` hint pin
+  (`test_d48_world_effects.py:168`) and manifest key lists (`test_prompt_manifest.py:49-63,125-130`)
+  — update them and **disclose every changed pinned assertion** in evidence.
+- **D99-D10 — architect V3 base pre-run (done 2026-12-29, before the loop started).** Base arm
+  `B_D99_base` from a detached checkout of `263de1c` on a freshly reset `neo4j` database, no
+  implementer running: `--arm B_D99_base --ticks 80 --seed 42 --s2 --system2-every 5
+  --batch-size 16 --pause 0 --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections
+  --workers 1 --database neo4j`. **Result:** `commit=263de1c0…`, `dirty=false`,
+  `reset_verified=true`, `deepseek-flash`, 80/80 ticks, `incomplete=false`, **degraded 1/105 =
+  0.95 %** (`E_TARGET_LEFT` 1), `conflict_retry` 6, 130 calls/132 attempts, prompt 737,652 /
+  completion 105,191 / **total 842,843 tokens**, `wall_s` 397.49. Artefacts (`base-manifest.json`,
+  `summary.json`, `trace.jsonl`) are in `/tmp/d99-base-arm/ab-armB-d99-base/` — the **implementer
+  copies them into the gate worktree's `benchmarks/results/external/ab-armB-d99-base/`**
+  (force-add `trace.jsonl`) and runs **only the post arm** (`B_D99`, same params, isolated `:7688`
+  container, `dirty=false`, resolved model id); the pair is base `263de1c` vs post.
+
+**Tasks.**
+
+- **D99-T1** — action models + write kind + `EventKind`/`ErrorCode` + `turn_envelope`/validator
+  closed sets (D99-D1, D2, D3) + tests.
+- **D99-T2** — the proposal/accept/decline write templates (`T29_partner.cypher` + the event
+  template(s)) + writer wiring (D99-D2, D3) + integration tests on a real graph.
+- **D99-T3** — eligibility gates in validator + gatekeeper + Cypher backstop (alive, co-located,
+  adult, unpartnered-among-living, affinity/trust thresholds; pending-proposal window) + tests
+  for each refusal and for the decline path (no degraded) (D99-D3).
+- **D99-T4** — prompt/schema: `SYSTEM_PROMPT`, `STRUCTURED_HINT_TEXT`, `HOP1_TYPES`/KRAW,
+  affordance lines (D99-D4, D7) + updated pinned tests (D99-D9).
+- **D99-T5** — `C19_partner.cypher` + registration + integration violation tests (D99-D6).
+- **D99-T6** — manifest eligibility (`pair_required`), the recorded pair (copy base artefacts +
+  post arm on `:7688`), mock re-stamp, evidence in `AUDIT_ANSWERS.md` (A1–A8) (D99-D7, D10).
+
+**Acceptance (binding).**
+
+- **A1** — action-surface evidence: the three models, union, `WriteActionKind`, `KNOWN_ACTION_TYPES`,
+  `_ACTION_FIELDS`/`_TARGET_FIELD_BY_TYPE`/`_ALIASES`, `EventKind`/`ErrorCode` additions, each
+  with `file:line` and a unit test.
+- **A2** — write-path evidence: the `PARTNER` template (symmetric, `since_tick`, all clauses
+  cited), the proposal/decline Event templates, writer params/dispatch, and integration tests on
+  a real Neo4j graph: propose → accept writes both `PARTNER` edges + a `partnership` Event;
+  propose → decline writes only the decline Event (no edge, **no degraded turn**); accept with no
+  pending proposal refuses `E_NO_PROPOSAL`; a stale proposal (outside the window) refuses.
+- **A3** — gate evidence: each D99-D3 precondition enforced at validator + gatekeeper + template
+  (file:line per layer) with a test per refusal: dead target (`E_AGENT_DEAD`), not co-located
+  (`E_NOT_CO_LOCATED`), child (`E_COURTSHIP_INELIGIBLE`), already partnered to a living agent
+  (`E_COURTSHIP_INELIGIBLE`), below affinity/trust thresholds (`E_COURTSHIP_INELIGIBLE` with the
+  failing condition in the hint), self-target (`E_SELF_TARGET`); and the D99-D5 test: an agent
+  whose partner died is free to partner again and the check stays green.
+- **A4** — prompt/affordance evidence: the rendered `SYSTEM_PROMPT`/`STRUCTURED_HINT_TEXT`
+  additions, the affordance line for eligible vs ineligible agents, `PARTNER` visible in the
+  slice (`HOP1_TYPES`/KRAW), every changed pinned test disclosed (D99-D9).
+- **A5** — consistency evidence: `C19_partner.cypher` text + registration (`INV-20`,
+  `RULES["C19"]`, `CHECKS` `range(1,20)`), clean-graph green and each deliberate violation
+  reported (integration).
+- **A6** — manifest + pair evidence: eligibility record (`verdict: pair_required`, reasons,
+  changed hashes), the recorded pair base `263de1c` vs post (80 ticks, seed 42, `deepseek-flash`,
+  resolved model id, `dirty=false`) with counts for degraded rate **and the courtship outcomes**
+  (proposals, accepts, declines, partnerships formed — zeros recorded as negatives), tokens,
+  `conflict_retry`; mock re-stamp.
+- **A7** — green gates + digest: `make test-fast`, `make lint`, `make typecheck`,
+  `make test-prompts`, `make audit` 0 fail, integration/concurrency; baseline-fails evidence for
+  every new test; no digest move on a no-courtship run (or the exclude-set entry).
+- **A8** — scope proof: allowed paths only (`ImplementerWrite: benchmarks/results` respected;
+  `check-role-scope.sh` OK); no `examples/**`, no `world/**`/`scenarios/**` change, no migration,
+  no new setting, no `T28_death` change.
+
+**Evidence format.** claim + `file:line` + test name + exact command + its output; baseline-fails
+evidence for each new test (state the pre-gate result); `make audit` output (`0 fail`); scope
+proof; every count stated, a zero recorded as a negative result.
+
+**Out of scope.** see D99-D8.
+
+**Definition of done.** A1–A8 hold; a symmetric `PARTNER` relation exists above `KNOWS`, reached
+only through a propose → accept handshake of three typed actions (decline is a normal Event,
+never a degraded refusal), gated on alive/co-located/adult/unpartnered/affinity+trust at
+validator + gatekeeper + template with typed repairable refusals, a pending-proposal window
+derived from committed Events, `PARTNER` visible to agents in the slice and explained in the
+prompt, `C19` (INV-20) keeping symmetry/exclusivity/since-tick honest with the death interaction
+scoped to living partners; manifest `pair_required` with a recorded pair and mock re-stamp; all
+gates green; the auditor's PASS closes D99.
+
+**Files to read.** `src/socius_engine/domain/actions.py:70-79,146-159`, `domain/writes.py:24-53`,
+`domain/enums.py:100-110`, `domain/errors.py:62-125`, `domain/trust.py:24-48`,
+`domain/day_clock.py:93,263-291`, `domain/questions.py:44-69`, `domain/decision.py:636-716`,
+`orchestrator/context_builder.py:329-333,1041-1131,1243-1330,1425-1442`,
+`orchestrator/validators.py:147-159,606-931`, `orchestrator/gatekeeper.py:180-198,456-495`,
+`orchestrator/turn_envelope.py:44-96`, `domain/prompts_pl.py:17-80,213-231,264-266`,
+`graph/writer.py:41-131,957-985,993,1107`, `graph/cypher/write/T20_transfer_gold.cypher`,
+`T28_death.cypher`, `T8_change_relation.cypher`, `T2_speak.cypher`,
+`graph/serializer.py:27-41`, `graph/queries.py:46`, `domain/invariants.py:150-170`,
+`orchestrator/consistency.py:20-40`, `tools/prompt_manifest.py:678-696`,
+`tests/unit/test_d52_affordances_intent.py:254,294,352,377,417`,
+`tests/unit/test_d21_prompt_contract.py:28-36`, `tests/unit/test_prompt_manifest.py:49-63,125-130`,
+`docs/engineering/SRC_SURVEY.md` § "Latest survey — 2026-12-29",
+`docs/engineering/BACKLOG.md` § "Living world roadmap" (row 4).
+
+## D99 acceptance and merge record (architect, Round D99-R1 PASS)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round D99-R1 (`Gate: D99`), audited commit
+`74b6bfc8e7f9dca733b71f95767f17228268bb3f`, branch tip
+`7244942cb116004b2305bf1bc6f271d7ca0536a7` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`. First-round PASS.
+
+**What shipped (D99-D1..D7; `src/` + tests, prompt/schema change → `pair_required` + pair).**
+Three typed actions (`PROPOSE_PARTNERSHIP` / `ACCEPT_PARTNERSHIP` / `DECLINE_PARTNERSHIP`) with
+models + union (`domain/actions.py`), `WriteActionKind` (`domain/writes.py`), new `EventKind`
+members, `ErrorCode` `E_COURTSHIP_INELIGIBLE` / `E_NO_PROPOSAL` (+ repair hints), the closed
+`KNOWN_ACTION_TYPES`/`_ACTION_FIELDS`/`_TARGET_FIELD_BY_TYPE`/`_ALIASES` sets, and thresholds in
+`domain/trust.py` (`PARTNER_MIN_AFFINITY` / `PARTNER_MIN_TRUST`). Write templates
+`T29_partner.cypher` (symmetric `PARTNER` written on accept, both directions, `since_tick`),
+`T30_*` (courtship proposal Event) and `T31_decline_partnership.cypher` (decline Event, no
+edge) + writer wiring. Pending-proposal window `COURTSHIP_WINDOW_TICKS` derived from committed
+Events (no stored pending node). Eligibility gates — alive, co-located, adult (≥16 y), unpartnered
+among the **living**, affinity/trust thresholds — in `SemanticValidator` + gatekeeper re-check +
+Cypher backstop. `PARTNER` joins `HOP1_TYPES` / `TYPE_RANK` and the KRAW explanation;
+`SYSTEM_PROMPT` + `STRUCTURED_HINT_TEXT` + affordance lines updated. `C19_partner.cypher`
+(INV-20): symmetry, `since_tick <= world tick`, at most one `PARTNER` edge per living agent to
+another living agent — **death keeps the edge as memory, so exclusivity is scoped to living
+partners** (D99-D5) and a widowed agent may partner again. No `TickReport` field added;
+`digest_changed: false`; the one disclosed digest pin move is the D64 golden-trace tick 10
+(active turn, changed `prompt_hash`) with serial==batched parity green.
+
+**Manifest and recorded pair (V6/V3).** Manifest `763280c8… → 67ccdf32…`; eligibility
+`verdict: pair_required`, reasons `manifest_hash_changed` + `no_prior_activation`
+(activation_count 0), 9 changed hashes (`action_schema`, `structured_hint.json_object`,
+`system_prompt`, 6 `mock_context_sha256.*`), `behaviour_sha256`/S2/fixture unchanged. Base
+`263de1c0…` (architect V3 pre-run, D99-D10) vs post `a87f48f5…`, both `dirty=false`,
+`reset_verified=true`, `incomplete=false`, 80/80 ticks, seed 42, `deepseek-flash` /
+`DeepSeek-V4.1-Flash`: base turns/degraded **105/1 = 0.95 %** (`E_TARGET_LEFT` 1),
+`conflict_retry` 6, tokens 842,843, wall 397.49 s; post **105/4 = 3.81 %**
+(`E_REPEATED_DIALOGUE` 1, `E_TASK_ILLEGAL_TRANSITION` 2, `E_TRUNCATED` 1), `conflict_retry` 0,
+tokens 896,038, wall 489.86 s. **Courtship outcomes: 0 proposals / 0 accepts / 0 declines / 0
+partnerships in both arms — recorded negative** (no courtship or `E_COURTSHIP_INELIGIBLE` /
+`E_NO_PROPOSAL` errors in either summary): the model did not choose the new verbs unprompted in
+80 ticks, so the mechanism is proven by the deterministic tests, not by the pair. Mock re-stamp
+`a87f48f5…` (30 + 40 rows; CSV diff vs main moves only `commit`, `wall_s`,
+`context_tokens_mean`, `context_tokens_max`).
+
+**Checks (auditor round, from the worktree).** `make audit` 0 fail, 0 warn, 12 info; `make lint`
+356 files; `make typecheck` 118 + 2 files; `make test-prompts` PASS; `pytest tests/unit
+tests/contract tests/e2e` **2398 passed, 1 skipped**; real Neo4j `:7688` `tests/integration
+tests/concurrency` **256 passed** (250 + 6); `make coverage-ratchet` PASS (writer 100.0,
+serializer 99.537, gatekeeper 89.61, validators 87.87, budget 100.0). All new tests fail on
+`main` (missing `AcceptPartnership` / `COURTSHIP_WINDOW_TICKS`).
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my85vivi-3029` (`--gate D99`),
+`--by human`, note: owner standing delegation 2026-12-27; `merge-gate.sh
+--require-human-approval feature/d99-romance` → `OK`, rc=0.
+
+**Merge record (no post-merge audit).** Merge commit
+`58b0e4c16fdab267356549126051419a6e9ce7f7` (`--no-ff` of `feature/d99-romance` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} feature/d99-romance^{tree}
+# 5ac7a95c0a15289073c916554978665850ed851f == 5ac7a95c0a15289073c916554978665850ed851f (identical)
+$ git diff --name-status 74b6bfc..7244942
+M	docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `9b77ace..58b0e4c`.
+
+**Post-merge.** `.worktrees/d99-romance` removed; branch `feature/d99-romance` deleted;
+`.worktrees/chore-d99` (branch `chore/d99`) created; **cleanup-D99 opened** (D99 touches `src/` →
+full cleaner → auditor cleanup). Next after cleanup-D99: Living world roadmap **D100** (intimacy
+and conception).
+
+---
+
