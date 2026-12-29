@@ -65,14 +65,24 @@ from ..domain.prompts_pl import (
     TASK_RULE_LINE,
     WORLD_EVENT_LINE_TEMPLATE,
 )
+from ..domain.trust import (
+    COURTSHIP_WINDOW_TICKS,
+    PARTNER_MIN_AFFINITY,
+    PARTNER_MIN_TRUST,
+    open_courtship_proposal,
+)
 from ..graph.budget import bfs_hops
 from ..graph.serializer import estimate_tokens
 from ..graph.snapshot import GraphContext, GraphEdge, GraphNode
+from .validators import courtship_refusal
 
 __all__ = [
     "AFFORDANCE_LEGEND",
     "BuiltContext",
+    "COURTSHIP_WINDOW_TICKS",
     "ContextBuilder",
+    "PARTNER_MIN_AFFINITY",
+    "PARTNER_MIN_TRUST",
     "QUESTION_MAX_ITEMS",
     "QUESTION_MAX_TEXT_CHARS",
     "QUESTION_WINDOW_TICKS",
@@ -95,6 +105,8 @@ S2_CONTRACT_KEY_CAP = 80
 QUESTION_WINDOW_TICKS = 20
 QUESTION_MAX_ITEMS = 3
 QUESTION_MAX_TEXT_CHARS = 200
+# D99-D3: COURTSHIP_WINDOW_TICKS (pending proposal window, ticks) and the pinned partnership
+# thresholds live beside the D74 question window; the DOSTĘPNE marker uses the same gate.
 
 SECTION_ORDER = CONTEXT_SECTION_ORDER
 
@@ -326,14 +338,10 @@ class ContextBuilder:
 
         sections["AGENT"] = core
         sections["ZADANIA"] = task_lines
-        # D52 A1: affordances come from the same authorised snapshot (nodes/edges already filtered
-        # by ``admitted``), never from the fixture list; deterministic order, empty renders nothing.
-        sections[SECTION_DOSTEPNE] = self._affordance_lines(
-            agent_key, nodes, edges, task_rows, ctx.tick, agent, agent_names, redact
-        )
         # Newest events first. Merge the Event nodes from the retrieved slice with the events handed
         # in by the caller (dialogue log), deduplicated by key: replacing them made every
-        # conversation stateless (audit round 29).
+        # conversation stateless (audit round 29). Built before DOSTĘPNE so the D99 courtship
+        # affordance derives a pending proposal from the same committed Events.
         merged: dict[str, dict[str, Any]] = {}
         for node in nodes:
             if node.label == "Event":
@@ -363,6 +371,20 @@ class ContextBuilder:
                 row = dict(merged.get(key, {}))
                 row.update(dict(event))
                 merged[key] = row
+        # D52 A1: affordances come from the same authorised snapshot (nodes/edges already filtered
+        # by ``admitted``), never from the fixture list; deterministic order, empty renders nothing.
+        sections[SECTION_DOSTEPNE] = self._affordance_lines(
+            agent_key,
+            nodes,
+            edges,
+            task_rows,
+            ctx.tick,
+            agent,
+            agent_names,
+            redact,
+            ctx=ctx,
+            events=list(merged.values()),
+        )
         # D74-D2: directed open questions go in their own section before the generic event log.
         sections["PYTANIA"] = self._question_lines(
             list(merged.values()), agent_key, agent_names, ctx.tick, redact=redact
@@ -1048,6 +1070,9 @@ class ContextBuilder:
         agent_node: GraphNode | None,
         agent_names: Mapping[str, Any] | None = None,
         redact: Callable[[Any], str] | None = None,
+        *,
+        ctx: GraphContext | None = None,
+        events: Sequence[Mapping[str, Any]] = (),
     ) -> list[str]:
         """Render deterministic ``DOSTĘPNE`` lines from the authorised snapshot (D52 A1)."""
         lines: list[str] = []
@@ -1108,9 +1133,41 @@ class ContextBuilder:
                 lines.append(f"PRZEDMIOT i:{item.key}|{name}|TAKE")
 
         for node in co_located:
-            agent_verbs = "SPEAK_TO,PAY_GOLD" if has_gold else "SPEAK_TO"
+            agent_verbs = ["SPEAK_TO"]
+            if has_gold:
+                agent_verbs.append("PAY_GOLD")
+            markers = ""
+            if ctx is not None:
+                # D99-D4: courtship verbs are advisory and use the same gate as the validators;
+                # the base verbs above stay byte-identical for contexts without a courtship state.
+                pending = (
+                    open_courtship_proposal(
+                        events, actor_key=agent_key, target_key=node.key, tick=tick
+                    )
+                    is not None
+                )
+                if courtship_refusal(ctx, agent_key, node.key, "PROPOSE_PARTNERSHIP") is None:
+                    agent_verbs.append("PROPOSE_PARTNERSHIP")
+                if pending:
+                    if courtship_refusal(ctx, agent_key, node.key, "ACCEPT_PARTNERSHIP") is None:
+                        agent_verbs.append("ACCEPT_PARTNERSHIP")
+                    if courtship_refusal(ctx, agent_key, node.key, "DECLINE_PARTNERSHIP") is None:
+                        agent_verbs.append("DECLINE_PARTNERSHIP")
+                if any(
+                    edge.type == "PARTNER"
+                    and _edge_valid_at(edge, tick)
+                    and (
+                        (edge.source == agent_key and edge.target == node.key)
+                        or (edge.source == node.key and edge.target == agent_key)
+                    )
+                    for edge in edges
+                ):
+                    markers += "|partner"
+                if pending:
+                    markers += "|propozycja"
             lines.append(
-                f"AGENT {self._agent_ref(node.key, self._lookup_agent_name(node.key, agent_names))}|{agent_verbs}"
+                f"AGENT {self._agent_ref(node.key, self._lookup_agent_name(node.key, agent_names))}"
+                f"|{','.join(agent_verbs)}{markers}"
             )
 
         for task in sorted(tasks, key=lambda row: str(row.get("key") or "")):

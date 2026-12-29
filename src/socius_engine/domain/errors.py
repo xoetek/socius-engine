@@ -12,6 +12,7 @@ from typing import Any
 __all__ = [
     "AGENT_DEAD_REPAIR_HINT",
     "ActionBudgetExceeded",
+    "COURTSHIP_INELIGIBLE_REPAIR_HINT",
     "Conflict",
     "ConflictPolicy",
     "ContextOverflow",
@@ -21,6 +22,7 @@ __all__ = [
     "InferenceError",
     "ItemTaken",
     "LeaseHeld",
+    "NO_PROPOSAL_REPAIR_HINT",
     "REPAIR_HINTS",
     "SociusError",
     "StaleSnapshot",
@@ -75,6 +77,9 @@ class ErrorCode(StrEnum):
     E_TARGET_LEFT = "E_TARGET_LEFT"
     # D98-D6: an action by or targeting a dead agent is refused typed.
     E_AGENT_DEAD = "E_AGENT_DEAD"
+    # D99: courtship eligibility and pending-proposal refusals.
+    E_COURTSHIP_INELIGIBLE = "E_COURTSHIP_INELIGIBLE"
+    E_NO_PROPOSAL = "E_NO_PROPOSAL"
     E_GOLD_INSUFFICIENT = "E_GOLD_INSUFFICIENT"
     # D91: PAY_GOLD toward a negative-trust target is refused before any write.
     E_DISTRUST = "E_DISTRUST"
@@ -114,11 +119,21 @@ TARGET_LEFT_REPAIR_HINT = (
     "target left the location before your speech; choose a co-located agent or wait"
 )
 AGENT_DEAD_REPAIR_HINT = "this agent is dead and can no longer act; choose a living agent"
+COURTSHIP_INELIGIBLE_REPAIR_HINT = (
+    "courtship requires both agents living, co-located, adult, unpartnered, "
+    "with enough affinity and trust"
+)
+NO_PROPOSAL_REPAIR_HINT = (
+    "no open courtship proposal from this agent within the courtship window; "
+    "ask them to propose first"
+)
 
 # D93-D3/D98-D6: repair hints keyed by typed code (semantic validation and receipts reuse it).
 REPAIR_HINTS: dict[ErrorCode, str] = {
     ErrorCode.E_TARGET_LEFT: TARGET_LEFT_REPAIR_HINT,
     ErrorCode.E_AGENT_DEAD: AGENT_DEAD_REPAIR_HINT,
+    ErrorCode.E_COURTSHIP_INELIGIBLE: COURTSHIP_INELIGIBLE_REPAIR_HINT,
+    ErrorCode.E_NO_PROPOSAL: NO_PROPOSAL_REPAIR_HINT,
 }
 
 

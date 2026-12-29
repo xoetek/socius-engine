@@ -1562,3 +1562,208 @@ def test_params_transfer_gold_advances_payer_and_recipient_expected_versions() -
     fresh_recipient = writer._params(turn, actions[4], 4)
     assert fresh_recipient["expected_version"] == 7
     assert fresh_recipient["to_expected_version"] == 0
+
+
+# -- D99 courtship / death param coverage ------------------------------------
+
+
+def test_death_params_defaults_explicit_and_rejections() -> None:
+    turn = _turn(agent_key="kael", tick=4)
+    defaults = Writer._death_params(turn, {})
+    assert defaults == {
+        "summary": "umiera z powodu starosci",
+        "ticks_per_day": 20,
+        "adult_age_days": 16 * 20,
+        "elder_age_days": 55 * 20,
+    }
+    explicit = Writer._death_params(
+        turn,
+        {
+            "summary": "umarł",
+            "ticks_per_day": 10,
+            "adult_age_days": 100,
+            "elder_age_days": 300,
+        },
+    )
+    assert explicit == {
+        "summary": "umarł",
+        "ticks_per_day": 10,
+        "adult_age_days": 100,
+        "elder_age_days": 300,
+    }
+    for bad in (5, "", "   ", "x" * 401):
+        with pytest.raises(TurnRejected) as exc:
+            Writer._death_params(turn, {"summary": bad})
+        assert exc.value.code is ErrorCode.E_SCHEMA_TYPE
+    for name in ("ticks_per_day", "adult_age_days", "elder_age_days"):
+        for bad in (True, 0, -1, "5", 1.5):
+            with pytest.raises(TurnRejected) as exc:
+                Writer._death_params(turn, {name: bad})
+            assert exc.value.code is ErrorCode.E_SCHEMA_TYPE
+    writer = Writer(_FakeDriver())
+    params = writer._params(turn, _action("death", summary="umarł"), 0)
+    assert params["summary"] == "umarł"
+    assert params["ticks_per_day"] == 20
+
+
+def test_courtship_params_valid_summary_and_bump_keys_variants() -> None:
+    turn = _turn(agent_key="kael", tick=4, expected_versions={"Agent:kael": 2, "Agent:barris": 3})
+    params = Writer._courtship_params(
+        turn, _action("propose_partnership", target_key="barris", summary="zaloty")
+    )
+    assert params["summary"] == "zaloty"
+    assert params["target_key"] == "barris"
+    assert params["partner_min_affinity"] == 0.6
+    assert params["partner_min_trust"] == 0.1
+    assert params["courtship_window_ticks"] == 20
+
+    assert Writer._bump_keys(turn, _action("accept_partnership", target_key="barris")) == [
+        ("Agent", "kael"),
+        ("Agent", "barris"),
+    ]
+    for bad in ("", 123, None):
+        action = _action("accept_partnership")
+        action.params["target_key"] = bad
+        assert Writer._bump_keys(turn, action) == [("Agent", "kael")]
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "guard"),
+    [
+        ("E_AGENT_DEAD", ErrorCode.E_AGENT_DEAD, "courtship:ineligible"),
+        ("E_NOT_CO_LOCATED", ErrorCode.E_NOT_CO_LOCATED, "courtship:ineligible"),
+        ("E_NO_PROPOSAL", ErrorCode.E_NO_PROPOSAL, "courtship:ineligible"),
+        (
+            "E_COURTSHIP_INELIGIBLE:child",
+            ErrorCode.E_COURTSHIP_INELIGIBLE,
+            "courtship:child",
+        ),
+        (
+            "E_COURTSHIP_INELIGIBLE",
+            ErrorCode.E_COURTSHIP_INELIGIBLE,
+            "courtship:ineligible",
+        ),
+        ("WEIRD", ErrorCode.E_COURTSHIP_INELIGIBLE, "courtship:WEIRD"),
+    ],
+)
+async def test_courtship_template_status_raises_typed_conflict(
+    status: str, code: ErrorCode, guard: str
+) -> None:
+    action = _action("propose_partnership", target_key="barris", summary="zaloty")
+    turn = _turn(action, agent_key="kael", tick=3, expected_versions={"Agent:kael": 1})
+    driver = _FakeDriver(script={"T30_propose_partnership": [{"status": status}]})
+    with pytest.raises(Conflict) as excinfo:
+        await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    exc = excinfo.value
+    assert exc.code is code
+    assert exc.policy is ConflictPolicy.REJECT
+    assert exc.guard == guard
+    assert exc.node == "barris"
+    assert exc.details["expected"] == "eligible"
+    assert exc.details["actual"] == status
+    assert [name for name, _ in driver.calls] == ["T30_propose_partnership"]
+
+
+@pytest.mark.parametrize("row", [{"status": "OK"}, {}, {"status": None}])
+async def test_courtship_template_ok_rows_pass(row: dict[str, Any]) -> None:
+    action = _action("propose_partnership", target_key="barris", summary="zaloty")
+    turn = _turn(action, agent_key="kael", tick=3, expected_versions={"Agent:kael": 1})
+    driver = _FakeDriver(script={"T30_propose_partnership": [row]})
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T30_propose_partnership"]
+
+
+async def test_courtship_dead_target_guard_branch_and_self_target_skip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    action = _action("propose_partnership", target_key="barris", summary="zaloty")
+    turn = _turn(action, agent_key="kael", tick=3, expected_versions={"Agent:kael": 1})
+
+    # Real target_key string: the new dead-target guard branch collects and checks it.
+    driver = _FakeDriver(script={"T30_propose_partnership": [{"status": "OK"}]})
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T30_propose_partnership"]
+
+    # Monkeypatched params returning None / actor key hit the false branches of the guard.
+    def _stub_params(
+        _self: Writer, turn_: ValidatedTurn, action_: ValidatedAction, _idx: int
+    ) -> dict[str, Any]:
+        return {
+            "agent_key": turn_.agent_key,
+            "tick": turn_.tick,
+            "target_key": action_.params.get("target_key"),
+        }
+
+    monkeypatch.setattr(Writer, "_params", _stub_params)
+    for value, expected_calls in (
+        (None, "T30_propose_partnership"),
+        ("kael", "T30_propose_partnership"),
+    ):
+        action_ = _action("propose_partnership")
+        action_.params["target_key"] = value
+        driver_ = _FakeDriver(script={"T30_propose_partnership": [{"status": "OK"}]})
+        await Writer(driver_)._apply(driver_.tx(), turn, action_, 0)
+        assert [name for name, _ in driver_.calls] == [expected_calls]
+
+
+async def test_player_speak_empty_target_key_skips_target_guard_collection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    action = _action("player_speak", target_key="")
+    turn = _turn(action, agent_key="kael", tick=4)
+
+    def _stub_params(
+        _self: Writer, turn_: ValidatedTurn, action_: ValidatedAction, _idx: int
+    ) -> dict[str, Any]:
+        return {
+            "agent_key": turn_.agent_key,
+            "tick": turn_.tick,
+            "target_key": action_.params.get("target_key"),
+        }
+
+    monkeypatch.setattr(Writer, "_params", _stub_params)
+    driver = _FakeDriver(
+        script={
+            "T26_speak_target_present": [{"agent_key": "kael"}],
+            "T23_player_speak": [{"version": 1}],
+        }
+    )
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T26_speak_target_present", "T23_player_speak"]
+
+
+async def test_guard_agent_alive_handles_missing_null_alive_dead_and_non_dict_nodes() -> None:
+    async def guard(row: dict[str, Any] | None) -> None:
+        driver = _FakeDriver(script={"agent_core": [row]})
+        await Writer._guard_agent_alive(driver.tx(), "kael", role="act")
+
+    await guard({})  # KeyError on row["agent"] -> transparent
+    await guard({"agent": None})  # missing node -> transparent
+    await guard({"agent": {"status": "alive"}})  # alive dict -> no conflict
+    await guard({"agent": []})  # non-mapping node -> TypeError -> status None
+    with pytest.raises(Conflict) as excinfo:
+        await guard({"agent": {"status": "dead"}})
+    assert excinfo.value.code is ErrorCode.E_AGENT_DEAD
+    assert excinfo.value.guard == "agent_alive"
+
+
+async def test_transfer_gold_empty_target_key_skips_dead_target_collection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    action = _action("transfer_gold", to_key="", amount=5, summary="płaci 5")
+    turn = _turn(action, agent_key="kael", tick=4, expected_versions={"Agent:kael": 1})
+
+    def _stub_params(
+        _self: Writer, turn_: ValidatedTurn, action_: ValidatedAction, _idx: int
+    ) -> dict[str, Any]:
+        return {
+            "agent_key": turn_.agent_key,
+            "tick": turn_.tick,
+            "to_key": action_.params.get("to_key"),
+            "amount": action_.params.get("amount"),
+        }
+
+    monkeypatch.setattr(Writer, "_params", _stub_params)
+    driver = _FakeDriver(script={"T20_transfer_gold": [{"status": "OK"}]})
+    await Writer(driver)._apply(driver.tx(), turn, action, 0)
+    assert [name for name, _ in driver.calls] == ["T20_transfer_gold"]

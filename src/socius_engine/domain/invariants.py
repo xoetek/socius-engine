@@ -1,4 +1,4 @@
-"""SSoT invariants (INV-01..INV-19) and their consistency-check names (C1..C18).
+"""SSoT invariants (INV-01..INV-20) and their consistency-check names (C1..C19).
 
 Each invariant is asserted either in the writer transaction, in the retrieval predicate, or by a
 ``graph/cypher/checks`` query run after every turn in debug mode and always in acceptance tests
@@ -156,9 +156,20 @@ INVARIANTS: tuple[Invariant, ...] = (
         "the committed state (D98-D7)",
         "C18",
     ),
+    Invariant(
+        "INV-20",
+        "Partnership relation: every PARTNER edge is symmetric with matching since_tick <= world "
+        "tick, endpoints are Entity:Agent, and each living Agent has at most one PARTNER edge to "
+        "another living Agent (dead partners kept as memory do not block)",
+        "D99-D2/D3/D5: T29_partner writes both directed PARTNER edges with since_tick in one "
+        "transaction after eligibility checks; T30_propose_partnership and "
+        "T31_decline_partnership write only the courtship/decline Events; C19 checks the "
+        "committed relation",
+        "C19",
+    ),
 )
 
 CHECK_BY_INVARIANT: dict[str, str] = {inv.code: inv.check for inv in INVARIANTS if inv.check}
 
 # Consistency check names, in canonical order (A §1.4).
-CHECKS: tuple[str, ...] = tuple(f"C{i}" for i in range(1, 19))
+CHECKS: tuple[str, ...] = tuple(f"C{i}" for i in range(1, 20))

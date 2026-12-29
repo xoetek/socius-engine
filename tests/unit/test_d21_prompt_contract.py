@@ -33,6 +33,9 @@ _EXPECTED_ACTION_KEYS: dict[str, set[str]] = {
     "BEGIN_TASK": {"type", "task_id"},
     "COMPLETE_TASK": {"type", "task_id", "outcome"},
     "PAY_GOLD": {"type", "target_agent_id", "amount"},
+    "PROPOSE_PARTNERSHIP": {"type", "target_agent_id"},
+    "ACCEPT_PARTNERSHIP": {"type", "target_agent_id"},
+    "DECLINE_PARTNERSHIP": {"type", "target_agent_id"},
 }
 
 

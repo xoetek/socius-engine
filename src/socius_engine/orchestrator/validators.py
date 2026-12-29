@@ -15,10 +15,14 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from ..domain import (
+    COURTSHIP_INELIGIBLE_REPAIR_HINT,
+    NO_PROPOSAL_REPAIR_HINT,
     REPAIR_HINTS,
+    AcceptPartnership,
     AgentDecision,
     BeginTask,
     CompleteTask,
+    DeclinePartnership,
     ErrorCode,
     Improvise,
     IntentAction,
@@ -28,6 +32,7 @@ from ..domain import (
     MemoryProposalKind,
     MoveTo,
     PayGold,
+    ProposePartnership,
     SpeakTo,
     TaskRef,
     ValidationResult,
@@ -38,10 +43,22 @@ from ..domain import (
     format_condition,
 )
 from ..domain import intent as intent_module
+from ..domain.day_clock import (
+    ADULT_AGE_YEARS,
+    DAYS_PER_YEAR,
+    TICKS_PER_DAY,
+    age_days,
+    life_stage_for,
+)
 from ..domain.ontology import RouteEdge, find_route, route_edges_from_graph_edges
 from ..domain.prompts_pl import VALIDATOR_TASK_CONDITION_UNMET_TEMPLATE
-from ..domain.trust import TRUST_DEAL_FLOOR
-from ..graph.snapshot import GraphContext, GraphNode
+from ..domain.trust import (
+    PARTNER_MIN_AFFINITY,
+    PARTNER_MIN_TRUST,
+    TRUST_DEAL_FLOOR,
+    open_courtship_proposal,
+)
+from ..graph.snapshot import GraphContext, GraphEdge, GraphNode
 from .intent_rules import default_intent_rules
 
 __all__ = [
@@ -153,6 +170,9 @@ KNOWN_ACTION_TYPES = frozenset(
         "COMPLETE_TASK",
         "WAIT",
         "PAY_GOLD",
+        "PROPOSE_PARTNERSHIP",
+        "ACCEPT_PARTNERSHIP",
+        "DECLINE_PARTNERSHIP",
         "IMPROVISE",
         "INTENT",
     }
@@ -290,6 +310,217 @@ def _item_placement(ctx: GraphContext, item_key: str) -> tuple[set[str], set[str
         elif edge.type == "LOCATED_IN" and edge.source == item_key:
             locations.add(edge.target)
     return owners, locations
+
+
+# D99: courtship eligibility and pending-proposal gates (validator, gatekeeper, affordances).
+_COURTSHIP_EVENT_KINDS: frozenset[str] = frozenset(
+    {"courtship", "partnership", "courtship_declined"}
+)
+_DEFAULT_KNOWS_AFFINITY = 0.5
+_DEFAULT_KNOWS_TRUST = 0.0
+
+
+def _courtship_event_rows(ctx: GraphContext) -> list[dict[str, Any]]:
+    """D99: derive courtship-relevant Event rows from the snapshot (no stored pending node)."""
+    rows: list[dict[str, Any]] = []
+    for node in ctx.nodes:
+        if node.label != "Event":
+            continue
+        kind = str(node.props.get("kind") or "").casefold()
+        if kind not in _COURTSHIP_EVENT_KINDS:
+            continue
+        row: dict[str, Any] = {
+            "key": node.key,
+            "kind": kind,
+            "tick": node.props.get("tick"),
+            "actor_key": node.props.get("actor_key"),
+        }
+        prop_target = node.props.get("target_key")
+        if isinstance(prop_target, str) and prop_target:
+            row["target_key"] = prop_target
+        targets: list[str] = []
+        for edge in ctx.edges:
+            if edge.type != "PARTICIPATED_IN" or edge.target != node.key:
+                continue
+            role = str(edge.props.get("role") or "").casefold()
+            if role in {"listener", "target"} and edge.source not in targets:
+                targets.append(edge.source)
+        if targets:
+            row["targets"] = targets
+        rows.append(row)
+    return rows
+
+
+def _numeric_prop(value: Any, default: float) -> float:
+    """Read a float edge prop; a bool or non-number falls back to the deterministic default."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    return float(value)
+
+
+def _active_knows_edge(ctx: GraphContext, source_key: str, target_key: str) -> GraphEdge | None:
+    """The actor's active outgoing KNOWS edge to the target, or ``None`` when absent."""
+    for edge in ctx.edges:
+        if (
+            edge.type == "KNOWS"
+            and edge.source == source_key
+            and edge.target == target_key
+            and _active_edge(edge, ctx.tick)
+        ):
+            return edge
+    return None
+
+
+def _has_living_partner(ctx: GraphContext, key: str) -> bool:
+    """D99-D5: True when an active ``PARTNER`` edge runs to a (probably) living Agent.
+
+    An edge to a dead partner is memory and does not block (D99-D5); an endpoint missing from
+    the snapshot cannot be proven dead, so it blocks conservatively.
+    """
+    for edge in ctx.edges:
+        if edge.type != "PARTNER" or not _active_edge(edge, ctx.tick):
+            continue
+        if edge.source == key:
+            other = edge.target
+        elif edge.target == key:
+            other = edge.source
+        else:
+            continue
+        other_node = next((n for n in ctx.nodes if n.key == other and n.label == "Agent"), None)
+        if other_node is None:
+            return True
+        if not _agent_is_dead(ctx, other_node.key):
+            return True
+    return False
+
+
+def _age_refusal_reason(ctx: GraphContext, key: str) -> str | None:
+    """D99: ``"age"``/``"child"`` ineligibility for one Agent key, or ``None`` when adult."""
+    node = next((n for n in ctx.nodes if n.key == key and n.label == "Agent"), None)
+    birth_tick = node.props.get("birth_tick") if node is not None else None
+    if isinstance(birth_tick, bool) or not isinstance(birth_tick, int):
+        return "age"
+    try:
+        days = age_days(birth_tick, ctx.tick, ticks_per_day=TICKS_PER_DAY)
+        stage = life_stage_for(days, days_per_year=DAYS_PER_YEAR)
+    except ValueError:
+        return "age"
+    if stage == "child":
+        return "child"
+    return None
+
+
+def courtship_refusal(
+    ctx: GraphContext, actor_key: str, target_key: str, action_type: str
+) -> tuple[ErrorCode, str] | None:
+    """D99-D3: snapshot eligibility refusal for a courtship action, else ``None``.
+
+    Shared by the semantic validator, the gatekeeper backstop and the affordance renderer so all
+    three agree on the same gates: alive, co-located, adult, unpartnered among the living, and
+    (for a proposal) affinity/trust thresholds; accept/decline need an open proposal from the
+    target inside the courtship window.
+    """
+    actor = actor_key[2:] if actor_key.startswith("a:") else actor_key
+    target = target_key[2:] if target_key.startswith("a:") else target_key
+    actor_node = next((n for n in ctx.nodes if n.key == actor and n.label == "Agent"), None)
+    target_node = next((n for n in ctx.nodes if n.key == target and n.label == "Agent"), None)
+    if actor_node is None or target_node is None:
+        return (ErrorCode.E_REF_UNKNOWN_AGENT, "unknown")
+    if actor == target:
+        return (ErrorCode.E_SELF_TARGET, "self")
+    if _agent_is_dead(ctx, actor) or _agent_is_dead(ctx, target):
+        return (ErrorCode.E_AGENT_DEAD, "dead")
+    if action_type == "DECLINE_PARTNERSHIP":
+        proposal = open_courtship_proposal(
+            _courtship_event_rows(ctx),
+            actor_key=actor,
+            target_key=target,
+            tick=ctx.tick,
+        )
+        if proposal is None:
+            return (ErrorCode.E_NO_PROPOSAL, "no_proposal")
+        return None
+    if action_type not in {"PROPOSE_PARTNERSHIP", "ACCEPT_PARTNERSHIP"}:
+        return None
+    actor_loc = _location_of(ctx, actor)
+    target_loc = _location_of(ctx, target)
+    if actor_loc is None or target_loc is None or actor_loc != target_loc:
+        return (ErrorCode.E_NOT_CO_LOCATED, "not_co_located")
+    for key in (actor, target):
+        age_reason = _age_refusal_reason(ctx, key)
+        if age_reason is not None:
+            return (ErrorCode.E_COURTSHIP_INELIGIBLE, age_reason)
+    if _has_living_partner(ctx, actor) or _has_living_partner(ctx, target):
+        return (ErrorCode.E_COURTSHIP_INELIGIBLE, "already_partnered")
+    if action_type == "PROPOSE_PARTNERSHIP":
+        edge = _active_knows_edge(ctx, actor, target)
+        affinity = (
+            _numeric_prop(edge.props.get("affinity"), _DEFAULT_KNOWS_AFFINITY)
+            if edge is not None
+            else _DEFAULT_KNOWS_AFFINITY
+        )
+        trust = (
+            _numeric_prop(edge.props.get("trust"), _DEFAULT_KNOWS_TRUST)
+            if edge is not None
+            else _DEFAULT_KNOWS_TRUST
+        )
+        reasons: list[str] = []
+        if affinity < PARTNER_MIN_AFFINITY:
+            reasons.append("affinity")
+        if trust < PARTNER_MIN_TRUST:
+            reasons.append("trust")
+        if reasons:
+            return (ErrorCode.E_COURTSHIP_INELIGIBLE, "+".join(reasons))
+        return None
+    proposal = open_courtship_proposal(
+        _courtship_event_rows(ctx),
+        actor_key=actor,
+        target_key=target,
+        tick=ctx.tick,
+    )
+    if proposal is None:
+        return (ErrorCode.E_NO_PROPOSAL, "no_proposal")
+    return None
+
+
+def _courtship_refusal_hint(code: ErrorCode, reason: str, ctx: GraphContext) -> str:
+    """D99-D3: condition-naming repairable hint for a courtship refusal."""
+    if code is ErrorCode.E_AGENT_DEAD:
+        return REPAIR_HINTS[ErrorCode.E_AGENT_DEAD]
+    if code is ErrorCode.E_REF_UNKNOWN_AGENT:
+        return _with_visible_agent_keys(
+            "every id must exist in the EGO-SUBGRAPH; use the agent id (a:<key>), "
+            "not the display name",
+            ctx,
+        )
+    if code is ErrorCode.E_NOT_CO_LOCATED:
+        return "courtship requires both agents to be at the same location"
+    if code is ErrorCode.E_NO_PROPOSAL:
+        return NO_PROPOSAL_REPAIR_HINT
+    if code is ErrorCode.E_COURTSHIP_INELIGIBLE:
+        if reason == "child":
+            return (
+                "courtship ineligible: child (both agents must be adults, "
+                f"age >= {ADULT_AGE_YEARS})"
+            )
+        if reason == "age":
+            return (
+                "courtship ineligible: age (birth_tick required for both adults, "
+                f"age >= {ADULT_AGE_YEARS})"
+            )
+        if reason == "already_partnered":
+            return "courtship ineligible: already_partnered (one living partner allowed)"
+        if reason == "affinity":
+            return f"courtship ineligible: affinity < {PARTNER_MIN_AFFINITY}"
+        if reason == "trust":
+            return f"courtship ineligible: trust < {PARTNER_MIN_TRUST}"
+        if reason == "affinity+trust":
+            return (
+                f"courtship ineligible: affinity < {PARTNER_MIN_AFFINITY} "
+                f"and trust < {PARTNER_MIN_TRUST}"
+            )
+        return f"courtship ineligible: {reason} ({COURTSHIP_INELIGIBLE_REPAIR_HINT})"
+    return REPAIR_HINTS.get(code, reason)
 
 
 def _decision_text(decision: AgentDecision) -> str:
@@ -539,7 +770,8 @@ class GrammarValidator:
                 offending_value=action_type,
                 repair_hint=(
                     "use one of MOVE_TO, SPEAK_TO, INTERACT_WITH, BEGIN_TASK, COMPLETE_TASK, "
-                    "WAIT, PAY_GOLD, IMPROVISE, INTENT"
+                    "WAIT, PAY_GOLD, PROPOSE_PARTNERSHIP, ACCEPT_PARTNERSHIP, "
+                    "DECLINE_PARTNERSHIP, IMPROVISE, INTENT"
                 ),
                 attempt=attempt,
                 agent_id=agent_id,
@@ -652,7 +884,17 @@ class SemanticValidator:
         # gets a repairable E_IN_TRANSIT for MOVE_TO and every co-location-dependent effect,
         # before any target lookup can turn it into a different refusal.
         if _in_transit(ctx, agent_id) and (
-            isinstance(action, (MoveTo, PayGold, Improvise))
+            isinstance(
+                action,
+                (
+                    MoveTo,
+                    PayGold,
+                    Improvise,
+                    ProposePartnership,
+                    AcceptPartnership,
+                    DeclinePartnership,
+                ),
+            )
             or (isinstance(action, InteractWith) and action.verb in {"DROP", "USE", "GIVE", "TAKE"})
         ):
             return self._fail(
@@ -686,7 +928,10 @@ class SemanticValidator:
             node = resolve_handle(handle, ctx)
             unknown_code = (
                 ErrorCode.E_REF_UNKNOWN_AGENT
-                if isinstance(decision.action, PayGold)
+                if isinstance(
+                    decision.action,
+                    (PayGold, ProposePartnership, AcceptPartnership, DeclinePartnership),
+                )
                 else ErrorCode.E_REF_UNKNOWN_NODE
             )
             if node is None:
@@ -696,7 +941,13 @@ class SemanticValidator:
                     if unknown_code is ErrorCode.E_REF_UNKNOWN_AGENT
                     else "every id must exist in the EGO-SUBGRAPH; never invent ids"
                 )
-                if field == "target_agent_id" and action.type in {"SPEAK_TO", "PAY_GOLD"}:
+                if field == "target_agent_id" and action.type in {
+                    "SPEAK_TO",
+                    "PAY_GOLD",
+                    "PROPOSE_PARTNERSHIP",
+                    "ACCEPT_PARTNERSHIP",
+                    "DECLINE_PARTNERSHIP",
+                }:
                     repair_hint = _with_visible_agent_keys(repair_hint, ctx)
                 return self._fail(
                     unknown_code,
@@ -835,6 +1086,26 @@ class SemanticValidator:
                     agent_id=agent_id,
                 )
 
+        # D99: courtship eligibility gates from the snapshot (repairable, condition-naming hints).
+        if isinstance(action, (ProposePartnership, AcceptPartnership, DeclinePartnership)):
+            courtship_target = (
+                action.target_agent_id[2:]
+                if action.target_agent_id.startswith("a:")
+                else action.target_agent_id
+            )
+            if any(n.key == courtship_target and n.label == "Agent" for n in ctx.nodes):
+                refusal = courtship_refusal(ctx, agent_id, courtship_target, action.type)
+                if refusal is not None:
+                    code, reason = refusal
+                    return self._fail(
+                        code,
+                        "/action/target_agent_id",
+                        action.target_agent_id,
+                        _courtship_refusal_hint(code, reason, ctx),
+                        attempt=attempt,
+                        agent_id=agent_id,
+                    )
+
         # D43-M1: only TRUTH_FACT remains a semantic whole-turn refusal. Drop-eligible proposals
         # (wrong predicate / unknown target or evidence / unsupported kind) pass validation here
         # and are dropped and recorded at mapping time by ``to_validated_actions``.
@@ -918,7 +1189,13 @@ class SemanticValidator:
     @staticmethod
     def _self_target_fields(decision: AgentDecision) -> tuple[str, ...]:
         action_type = decision.action.type
-        if action_type in {"SPEAK_TO", "PAY_GOLD"}:
+        if action_type in {
+            "SPEAK_TO",
+            "PAY_GOLD",
+            "PROPOSE_PARTNERSHIP",
+            "ACCEPT_PARTNERSHIP",
+            "DECLINE_PARTNERSHIP",
+        }:
             return ("target_agent_id",)
         return ()
 
@@ -935,7 +1212,12 @@ class SemanticValidator:
             return (("target_agent_id", ("Agent", "Player")),)
         if action_type == "INTERACT_WITH":
             return (("target_object_id", ("Item",)),)
-        if action_type == "PAY_GOLD":
+        if action_type in {
+            "PAY_GOLD",
+            "PROPOSE_PARTNERSHIP",
+            "ACCEPT_PARTNERSHIP",
+            "DECLINE_PARTNERSHIP",
+        }:
             return (("target_agent_id", ("Agent",)),)
         if action_type in {"BEGIN_TASK", "COMPLETE_TASK"}:
             return (("task_id", ("Task",)),)

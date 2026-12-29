@@ -12,14 +12,17 @@ from collections.abc import Sequence
 from typing import Any
 
 from ..domain import (
+    AcceptPartnership,
     AgentDecision,
     BeginTask,
     CompleteTask,
+    DeclinePartnership,
     DispatchCommand,
     Improvise,
     InteractWith,
     MoveTo,
     PayGold,
+    ProposePartnership,
     SpeakTo,
     WaitAction,
 )
@@ -162,6 +165,14 @@ class ActionExecutor:
                 "TRADE",
                 action.target_agent_id,
                 {"amount": action.amount, "rationale": action.rationale},
+            )
+        if isinstance(action, (ProposePartnership, AcceptPartnership, DeclinePartnership)):
+            # D99: courtship writes are graph-only (Events + PARTNER edges); the closed
+            # simulation ``ActionType`` set is unchanged, so the dispatch channel observes.
+            return (
+                "OBSERVE",
+                action.target_agent_id,
+                {"rationale": action.rationale},
             )
         if isinstance(action, Improvise):
             # D51 I2: the closed simulation ``ActionType`` set is unchanged; an improvised act

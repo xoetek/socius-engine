@@ -211,8 +211,9 @@ async def test_json_object_hint_is_complete():
     assert "bez dodatkowych pól" in hint
     assert "BEGIN_TASK tylko dla zadań ze statusem open" in hint
     # compact contract, not the full pydantic schema
-    # D95: the dialogue-on-any-action clause grows the compact hint (~2.1 kB, still no schema)
-    assert '"properties"' not in hint and len(hint) < 2300
+    # D95/D99: dialogue-on-any-action + courtship clauses grow the compact hint (~2.6 kB,
+    # still no pydantic schema).
+    assert '"properties"' not in hint and len(hint) < 2800
 
 
 async def test_json_schema_provider_gets_no_prompt_hint():

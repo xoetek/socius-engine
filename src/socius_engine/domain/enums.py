@@ -123,6 +123,10 @@ class EventKind(_StrEnum):
     REFLECTION = "reflection"
     # D98-D1: old-age death Event (the only death cause in this gate).
     DEATH = "death"
+    # D99: courtship handshake Events (proposal, partnership formed, decline).
+    COURTSHIP = "courtship"
+    PARTNERSHIP = "partnership"
+    COURTSHIP_DECLINED = "courtship_declined"
 
 
 class DispatchState(_StrEnum):

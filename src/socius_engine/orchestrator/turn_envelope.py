@@ -13,14 +13,17 @@ from typing import Any
 from uuid import UUID
 
 from ..domain import (
+    AcceptPartnership,
     AgentDecision,
     BeginTask,
     CompleteTask,
+    DeclinePartnership,
     Improvise,
     IntentAction,
     InteractWith,
     MoveTo,
     PayGold,
+    ProposePartnership,
     SpeakTo,
     WaitAction,
 )
@@ -48,6 +51,9 @@ _ACTION_FIELDS: dict[str, frozenset[str]] = {
     "COMPLETE_TASK": frozenset(CompleteTask.model_fields),
     "WAIT": frozenset(WaitAction.model_fields),
     "PAY_GOLD": frozenset(PayGold.model_fields),
+    "PROPOSE_PARTNERSHIP": frozenset(ProposePartnership.model_fields),
+    "ACCEPT_PARTNERSHIP": frozenset(AcceptPartnership.model_fields),
+    "DECLINE_PARTNERSHIP": frozenset(DeclinePartnership.model_fields),
     "IMPROVISE": frozenset(Improvise.model_fields),
     "INTENT": frozenset(IntentAction.model_fields),
 }
@@ -65,6 +71,9 @@ _TARGET_FIELD_BY_TYPE: dict[str, str] = {
     "BEGIN_TASK": "task_id",
     "COMPLETE_TASK": "task_id",
     "PAY_GOLD": "target_agent_id",
+    "PROPOSE_PARTNERSHIP": "target_agent_id",
+    "ACCEPT_PARTNERSHIP": "target_agent_id",
+    "DECLINE_PARTNERSHIP": "target_agent_id",
 }
 # D41-T4: the five canonical values of ``SpeakTo.tone``; anything else is presentational noise.
 _SPEAK_TONES: frozenset[str] = frozenset({"neutral", "warm", "cold", "hostile", "pleading"})
@@ -90,6 +99,12 @@ _ALIASES: dict[str, str] = {
     "PAY_GOLD": "PAY_GOLD",
     "PAY": "PAY_GOLD",
     "TRANSFER_GOLD": "PAY_GOLD",
+    "PROPOSE_PARTNERSHIP": "PROPOSE_PARTNERSHIP",
+    "PROPOSE": "PROPOSE_PARTNERSHIP",
+    "ACCEPT_PARTNERSHIP": "ACCEPT_PARTNERSHIP",
+    "ACCEPT": "ACCEPT_PARTNERSHIP",
+    "DECLINE_PARTNERSHIP": "DECLINE_PARTNERSHIP",
+    "DECLINE": "DECLINE_PARTNERSHIP",
     "IMPROVISE": "IMPROVISE",
     "INTENT": "INTENT",
 }
@@ -494,6 +509,9 @@ def coerce_action_shape(
     elif kind == "PAY_GOLD":
         coerced["target_agent_id"] = target or payload.get("target_agent_id")
         coerced["amount"] = payload.get("amount")
+    elif kind in {"PROPOSE_PARTNERSHIP", "ACCEPT_PARTNERSHIP", "DECLINE_PARTNERSHIP"}:
+        # D99: never invent a target; a missing one stays absent for the schema validator.
+        coerced["target_agent_id"] = target or payload.get("target_agent_id")
     elif kind == "IMPROVISE":
         # D51 I1: never invent a ``what`` value; a missing/blank one is rejected downstream.
         coerced["what"] = payload.get("what")

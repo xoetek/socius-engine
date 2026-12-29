@@ -19,11 +19,13 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from ..domain import (
+    AcceptPartnership,
     AgentDecision,
     BeginTask,
     CompleteTask,
     Conflict,
     ConflictPolicy,
+    DeclinePartnership,
     ErrorCode,
     Improvise,
     IntentAction,
@@ -31,6 +33,7 @@ from ..domain import (
     MemoryProposalKind,
     MoveTo,
     PayGold,
+    ProposePartnership,
     SpeakTo,
     TurnRejected,
     ValidatedAction,
@@ -56,6 +59,7 @@ from .validators import (
     _in_transit,
     _item_placement,
     _location_of,
+    courtship_refusal,
     memory_proposal_rejection,
 )
 
@@ -217,7 +221,10 @@ def _dialogue_speech_write(
         return None
     listener = (
         strip_handle(decision.action.target_agent_id)
-        if isinstance(decision.action, PayGold)
+        if isinstance(
+            decision.action,
+            (PayGold, ProposePartnership, AcceptPartnership, DeclinePartnership),
+        )
         else None
     )
     return ValidatedAction(
@@ -247,7 +254,18 @@ def _action_writes(  # type: ignore[return]
         ctx is not None
         and _in_transit(ctx, decision.agent_id)
         and (
-            isinstance(action, (MoveTo, PayGold, Improvise, IntentAction))
+            isinstance(
+                action,
+                (
+                    MoveTo,
+                    PayGold,
+                    Improvise,
+                    IntentAction,
+                    ProposePartnership,
+                    AcceptPartnership,
+                    DeclinePartnership,
+                ),
+            )
             or (isinstance(action, InteractWith) and action.verb in {"DROP", "USE", "GIVE", "TAKE"})
         )
     ):
@@ -489,6 +507,39 @@ def _action_writes(  # type: ignore[return]
                     "affinity_delta": affinity_delta,
                     "reason": acquaintance_reason("PAY_GOLD"),
                 },
+            ),
+        )
+    if isinstance(action, (ProposePartnership, AcceptPartnership, DeclinePartnership)):
+        # D99-D3: the courtship handshake writes one kind per action; the gatekeeper re-checks the
+        # snapshot gates the validator already enforced (template backstop is the third layer).
+        target_key = strip_handle(action.target_agent_id)
+        if isinstance(action, ProposePartnership):
+            kind = "propose_partnership"
+            summary_template = EVENT_SUMMARY_TEMPLATES["courtship_propose"]
+        elif isinstance(action, AcceptPartnership):
+            kind = "accept_partnership"
+            summary_template = EVENT_SUMMARY_TEMPLATES["courtship_accept"]
+        else:
+            kind = "decline_partnership"
+            summary_template = EVENT_SUMMARY_TEMPLATES["courtship_decline"]
+        if ctx is not None:
+            if target_key == decision.agent_id:
+                raise TurnRejected(ErrorCode.E_SELF_TARGET)
+            refusal = courtship_refusal(ctx, decision.agent_id, target_key, action.type)
+            if refusal is not None:
+                code, reason = refusal
+                raise TurnRejected(
+                    code,
+                    policy=ConflictPolicy.REJECT,
+                    guard=f"courtship:{reason}",
+                    node=target_key,
+                    expected="eligible",
+                    actual=reason,
+                )
+        return (
+            ValidatedAction(
+                kind=kind,
+                params={"target_key": target_key, "summary": summary_template},
             ),
         )
     if isinstance(action, CompleteTask):

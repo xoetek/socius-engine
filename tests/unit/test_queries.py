@@ -23,7 +23,7 @@ def test_all_query_files_load():
     assert {"agent_core", "tasks", "recent_events"} <= set(READ_QUERIES)
     assert "event_participants" in READ_QUERIES
     assert {"ego_vis_d1", "ego_vis_d2", "ego_vis_d3"} <= set(READ_QUERIES)
-    assert len(CHECK_QUERIES) == 18
+    assert len(CHECK_QUERIES) == 19
     assert {"T18_move", "T19_arrive", "T2_speak", "T5_update_task", "T9_idle"} <= set(WRITE_QUERIES)
     assert "T25_introduce" in WRITE_QUERIES
     assert "T26_speak_target_present" in READ_QUERIES
@@ -33,6 +33,10 @@ def test_all_query_files_load():
     assert "T14_character_tick" in WRITE_QUERIES
     assert "T15_create_task" in WRITE_QUERIES
     assert "T16_ambient_beat" in WRITE_QUERIES
+    assert "T29_partner" in WRITE_QUERIES
+    assert "T30_propose_partnership" in WRITE_QUERIES
+    assert "T31_decline_partnership" in WRITE_QUERIES
+    assert "C19_partner" in CHECK_QUERIES
     assert "T3_assert_fact" not in WRITE_QUERIES
 
 
@@ -180,9 +184,9 @@ def test_unknown_query_names_raise():
         write_query("does_not_exist")
 
 
-def test_checks_cover_c01_to_c18():
+def test_checks_cover_c01_to_c19():
     keys = set(CHECK_QUERIES)
-    for i in range(1, 19):
+    for i in range(1, 20):
         assert any(k.startswith(f"C{i:02d}") for k in keys), f"missing check C{i:02d}"
 
 

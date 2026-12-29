@@ -49,6 +49,10 @@ WriteActionKind = Literal[
     "ambient_beat",
     # D98-D1: engine-driven old-age death write (T28_death).
     "death",
+    # D99: courtship handshake writes (T29_partner, T30_propose_partnership, T31_decline).
+    "propose_partnership",
+    "accept_partnership",
+    "decline_partnership",
 ]
 
 

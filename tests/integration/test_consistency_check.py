@@ -24,7 +24,7 @@ async def test_clean_graph_has_no_violations(seeded):
     repo = GraphRepository(seeded)
     report = await ConsistencyChecker(repo).run(list(CHECK_QUERIES))
     assert report.ok
-    assert len(report.violations) == 18 and set(report.violations) == set(RULES)
+    assert len(report.violations) == 19 and set(report.violations) == set(RULES)
 
 
 async def test_corruption_is_reported_with_rule_id(seeded):

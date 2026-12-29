@@ -32,6 +32,11 @@ from ..domain.day_clock import (
 )
 from ..domain.ontology import validate_key
 from ..domain.prompts_pl import EVENT_SUMMARY_TEMPLATES
+from ..domain.trust import (
+    COURTSHIP_WINDOW_TICKS,
+    PARTNER_MIN_AFFINITY,
+    PARTNER_MIN_TRUST,
+)
 from ..simulation import monotonic_ms
 from .queries import read_query, write_query
 
@@ -64,6 +69,10 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "ambient_beat": "T16_ambient_beat",
     # D98-D2: the engine-driven old-age death write (T26 name already taken by a read).
     "death": "T28_death",
+    # D99-D2/D3: courtship handshake writes.
+    "propose_partnership": "T30_propose_partnership",
+    "accept_partnership": "T29_partner",
+    "decline_partnership": "T31_decline_partnership",
 }
 
 # D51 I5: declarative condition kind -> static read guard template (returns a row when unmet).
@@ -92,6 +101,9 @@ _VERSION_GUARDED = {
     "transfer_item",
     "character_tick",
     "death",
+    "propose_partnership",
+    "accept_partnership",
+    "decline_partnership",
 }
 
 # Kinds that take a per-agent lease (agent-scoped writes).
@@ -110,6 +122,9 @@ _LEASE_GUARDED = {
     "drop_item",
     "use_item",
     "transfer_gold",
+    "propose_partnership",
+    "accept_partnership",
+    "decline_partnership",
 }
 
 _GUARD_BY_KIND = {
@@ -129,6 +144,9 @@ _GUARD_BY_KIND = {
     "transfer_item": ("Item", "item_key"),
     "character_tick": ("Agent", "agent"),
     "death": ("Agent", "agent"),
+    "propose_partnership": ("Agent", "agent"),
+    "accept_partnership": ("Agent", "agent"),
+    "decline_partnership": ("Agent", "agent"),
 }
 
 
@@ -305,6 +323,14 @@ class Writer:
                 to_key = action.params.get("to_key")
                 if isinstance(to_key, str) and to_key:
                     direct_targets.append(to_key)
+            elif action.kind in {
+                "propose_partnership",
+                "accept_partnership",
+                "decline_partnership",
+            }:
+                target_key = action.params.get("target_key")
+                if isinstance(target_key, str) and target_key:
+                    direct_targets.append(target_key)
             for target in dict.fromkeys(direct_targets):
                 if target != actor_key:
                     await self._guard_agent_alive(tx, target, role="be targeted")
@@ -443,6 +469,43 @@ class Writer:
                     guard="gold_balance",
                     node=turn.agent_key,
                 )
+        if (
+            action.kind in {"propose_partnership", "accept_partnership", "decline_partnership"}
+            and found
+            and record is not None
+        ):
+            status = str(record.get("status") or "OK")
+            if status != "OK":
+                if status == "E_AGENT_DEAD":
+                    code = ErrorCode.E_AGENT_DEAD
+                    reason = "ineligible"
+                    message = "courtship target is dead"
+                elif status == "E_NOT_CO_LOCATED":
+                    code = ErrorCode.E_NOT_CO_LOCATED
+                    reason = "ineligible"
+                    message = "courtship requires both agents at the same location"
+                elif status == "E_NO_PROPOSAL":
+                    code = ErrorCode.E_NO_PROPOSAL
+                    reason = "ineligible"
+                    message = "no open courtship proposal within the courtship window"
+                elif status.startswith("E_COURTSHIP_INELIGIBLE"):
+                    code = ErrorCode.E_COURTSHIP_INELIGIBLE
+                    parts = status.split(":", 1)
+                    reason = parts[1] if len(parts) == 2 and parts[1] else "ineligible"
+                    message = f"courtship ineligible: {reason}"
+                else:
+                    code = ErrorCode.E_COURTSHIP_INELIGIBLE
+                    reason = status
+                    message = f"courtship ineligible: {status}"
+                raise Conflict(
+                    message,
+                    code=code,
+                    policy=ConflictPolicy.REJECT,
+                    expected="eligible",
+                    actual=status,
+                    guard=f"courtship:{reason}",
+                    node=str(action.params.get("target_key") or ""),
+                )
         if action.kind == "create_task" and not found:
             # T15 MATCHes the assignee Agent before MERGE-create: no row means an unknown
             # assignee, which is refused typed instead of silently auditing a no-op write.
@@ -514,6 +577,43 @@ class Writer:
                 raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
             out[name] = value
         return out
+
+    @staticmethod
+    def _courtship_params(turn: ValidatedTurn, action: ValidatedAction) -> dict[str, Any]:
+        """Validate and normalise D99 courtship action params (T29/T30/T31)."""
+        raw = action.params
+        target_key = raw.get("target_key")
+        if target_key is None or "target_key" not in raw:
+            raise TurnRejected(ErrorCode.E_SCHEMA_MISSING_FIELD)
+        if not isinstance(target_key, str) or not target_key:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        try:
+            validate_key(target_key)
+        except ValueError:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE) from None
+        if target_key == turn.agent_key:
+            raise TurnRejected(ErrorCode.E_SELF_TARGET)
+        summary_raw = raw.get("summary")
+        if summary_raw is None:
+            defaults = {
+                "propose_partnership": "proponuje partnerstwo",
+                "accept_partnership": "zawiera partnerstwo",
+                "decline_partnership": "odrzuca propozycje partnerstwa",
+            }
+            summary = defaults[action.kind]
+        elif not isinstance(summary_raw, str) or not summary_raw.strip() or len(summary_raw) > 400:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        else:
+            summary = summary_raw
+        return {
+            "target_key": target_key,
+            "summary": summary,
+            "partner_min_affinity": PARTNER_MIN_AFFINITY,
+            "partner_min_trust": PARTNER_MIN_TRUST,
+            "courtship_window_ticks": COURTSHIP_WINDOW_TICKS,
+            "adult_age_days": ADULT_AGE_YEARS * DAYS_PER_YEAR,
+            "ticks_per_day": TICKS_PER_DAY,
+        }
 
     @staticmethod
     def _speak_params(raw: dict[str, Any]) -> dict[str, Any]:
@@ -994,6 +1094,10 @@ class Writer:
             recipient = action.params.get("to_key")
             if isinstance(recipient, str) and recipient:
                 bumps.append(("Agent", recipient))
+        if action.kind == "accept_partnership":
+            target = action.params.get("target_key")
+            if isinstance(target, str) and target:
+                bumps.append(("Agent", target))
         return bumps
 
     def _params(self, turn: ValidatedTurn, action: ValidatedAction, idx: int) -> dict[str, Any]:
@@ -1035,6 +1139,7 @@ class Writer:
             "ambient_key",
             "to_expected_version",
             "amount",
+            "ticks_per_day",
             "travel_ticks",
             "path",
             "arrive_event_key",
@@ -1088,6 +1193,8 @@ class Writer:
         # is a typed refusal, never ParameterMissing or an invalid T28 binding.
         if action.kind == "death":
             params.update(self._death_params(turn, action.params))
+        if action.kind in {"propose_partnership", "accept_partnership", "decline_partnership"}:
+            params.update(self._courtship_params(turn, action))
         # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.
         params.setdefault("requires_settled", False)
 
@@ -1104,8 +1211,9 @@ class Writer:
                     if prior_label == label and prior_key == key:
                         prior_bumps += 1
             params["expected_version"] = turn.expected_version(label, key) + prior_bumps
-        if action.kind == "transfer_gold":
-            recipient = str(action.params.get("to_key", ""))
+        if action.kind in {"transfer_gold", "accept_partnership"}:
+            recipient_field = "target_key" if action.kind == "accept_partnership" else "to_key"
+            recipient = str(action.params.get(recipient_field, ""))
             recipient_bumps = 0
             for prior in turn.actions[:idx]:
                 for prior_label, prior_key in self._bump_keys(turn, prior):
