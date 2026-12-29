@@ -110,7 +110,7 @@ Branch: feature/d97-age-gender-stages
 Contract root: main (this file and BACKLOG.md)
 Evidence root: .worktrees/d97-age-gender-stages (AUDIT_ANSWERS.md, AUDIT_REPORT.md)
 Lifecycle: implementing
-ImplementerWrite: benchmarks/results
+ImplementerWrite: benchmarks/results, world/demo_v1.json
 Baseline: main `19e4a8b` (opened 2026-12-29 under the owner's standing delegation 2026-12-27; D96-a merged `a285dd3`; fresh pre-D97 read-only survey in SRC_SURVEY.md § "Latest survey — 2026-12-29"; Living world roadmap #2; prompt change -> pair_required + recorded pair; touches src/world/scenarios -> full cleanup gate after merge)
 
 
@@ -283,6 +283,14 @@ merge.**
   — the diff adds executable `src/` lines). No `examples/**`, no `migrations/**`, no
   `automation/**`/`.pi/**`/`tools/**`/`Makefile`, no `README.md`/`TASKS.md`/`BACKLOG.md`/
   `TECH_DEBT.md`, no thesis/DOCX, no new dependency, no new setting.
+- **D97-D1 correction (2026-12-29, Round D97-R1 after a BLOCKED handoff).** D97-D1 named
+  `world/demo_v1.json` as a write, but the gate header carried only
+  `ImplementerWrite: benchmarks/results`, so the role sandbox denied the fixture edit and the
+  implementer filed the BLOCKED handoff (with the exact three-line patch and the resolved tick-0
+  stage table: Kael male 42 y adult, Barris male 31 y adult, Marta female 58 y elder — 2 adults,
+  1 elder, 0 children). The header now reads `ImplementerWrite: benchmarks/results,
+  world/demo_v1.json` (same precedent as D23); no scope was added — the contract already
+  authorized the file (D97-D2/D7 needs the props on every seeded agent).
 - **D97-D2 — fields, closed gender set, seed path.** Add `gender: Gender` and `birth_tick: int`
   to **both** `AgentSeed` (`domain/ontology.py:118-133`) and `Agent` (`domain/models.py:75-86`)
   (`extra="forbid"` on both — the schema change and the template change must land together).
