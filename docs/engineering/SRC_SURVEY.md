@@ -5,7 +5,67 @@ agent (`.pi/agents/src-surveyor.md`). This is planning input, not a gate contrac
 authorization. Cleanup candidates are only *noted for* [`TECH_DEBT.md`](TECH_DEBT.md) (cleaner-owned);
 nothing here is approved work.
 
-## Latest survey — 2026-12-28, `main` @ `76b92f9` (D96 + cleanup-D96 merged; pre-D96-a, demo clock theme)
+## Latest survey — 2026-12-29, `main` @ `19e4a8b` (D96-a merged, cleanup skipped; pre-D97, age/gender/life stages)
+
+A focused read-only `src-surveyor` pass before **D97** (Living world roadmap #2): where an agent's
+identity is modelled/seeded, what the prompt surface renders, the circadian seam, and the
+regeneration blast radius of adding `birth_tick` + `gender`. No file modified. (Condensed.)
+
+- **Agents are defined twice, neither has age/gender.** Fixture seed model `AgentSeed`
+  (`domain/ontology.py:118-133`, `extra="forbid"`) and graph entity model `Agent`
+  (`domain/models.py:75-86`, `extra="forbid"`). The **only** `:Entity:Agent` creation path is
+  `graph/seed.py:183-193` (static Cypher in `_NODE_TEMPLATES`), fed by `_agent_row`
+  (`graph/seed.py:54-71`); props written today: `label,name,kind,role,mood,energy,gold,traits,
+  status,cognitive_state,next_think_tick,source,confidence,visibility,schema_version,
+  created_tick,updated_tick,version` (+ `id` ON CREATE). No migration adds Agent columns
+  (migrations are index/constraint/backfill only). `domain/enums.py:64-76` holds `AgentStatus`/
+  `AgentKind` (natural home for a gender enum).
+- **Worldgen draws from two streams with a byte-identity contract.** `simulation/worldgen.py`:
+  keys `agent_%04d` `:334`, roles cycle `ROLES` `:19`, names `_first_name(i)+_LAST[i%6]`
+  `:230,285` (index-derived, no draws), main stream draws `mood/energy/gold` `:342-344`, extra
+  stream `seed^0xD56` `:25,310` for routes/items/fact confidence `:355-403`. `tests/unit/
+  test_d56_worldgen.py:101-112` **byte-compares `scenarios/scale-20.json`** against
+  `generate_fixture(20, seed=42, …)` and `:182-205` pins concrete RNG numbers — a new draw on an
+  existing stream shifts every later value (D73 RNG-order rule).
+- **D96 age helpers are pure, tested and unconsumed in `src/`**: `age_days`
+  (`domain/day_clock.py:263`) raises when `birth_tick > tick` (`:269-270`), `life_stage_for`
+  `:273` (child <16y / adult 16–54y / elder ≥55y via `days_per_year`). No caller under `src/`.
+- **Prompt surface (the pair-moving part).** `DAY_HEADER_TEMPLATE = "DZIEN %(day)s |
+  faza=%(phase)s"` (`domain/prompts_pl.py:199`, rendered in `context_builder.py:224-235` from
+  `day_for`/`phase_for` — **no hour, no night flag**). `ContextBuilder._agent_line`
+  (`orchestrator/context_builder.py:795-811`) renders `AGENT a:<key> (<Name>)|<role>|mood=…|
+  energy=…|gold=…|traits=…|social=…|purpose=…`; D39/D45 kept the pre-D39/pre-D45 form
+  byte-identical when the props are absent (same pattern applies to `plec`/`wiek`/`etap`). Depth
+  lines re-render agents at `:972,1048`; a second `AGENT` renderer exists for snapshots in
+  `graph/serializer.py:144-152` (key,name,role,mood,energy,gold,v). Prompt consumers parse
+  `AGENT a:` by key only (`api/mock.py:60-69`, `simulation/scripted_inference.py:74-84`); prompts
+  use ASCII Polish (`DZIEN`, `faza`, `godzina`-style, no diacritics).
+- **Circadian seam is clean and pure.** `domain/character.py:38 character_tick` (active −0.02
+  energy / resting +0.04; mood drift 5 %, +0.15 bonuses) and `:71 character_needs_tick`
+  (social/purpose) — pure functions of flags, **no clock input**. The call site
+  `orchestrator/tick_world.py:199` already has `tick_id` and `self.ticks_per_day` in scope but
+  passes no night flag. Numeric pins that would move at night ticks: `tests/unit/
+  test_d39_character.py:11-23,26-63`, `tests/integration/test_d39_character.py:189,334-343`,
+  `tests/integration/test_d45_needs_tick.py:140-148`, `tests/unit/test_d45_character.py`.
+- **Invariants are Cypher-only.** `domain/invariants.py:23-138` (INV-01..16 + `CHECKS`) maps to
+  `graph/cypher/checks/C01..C15`; the rule map is `orchestrator/consistency.py:20-123`.
+  `C04_tick_regression.cypher` already walks entity `created_tick/updated_tick` vs the world tick
+  — the natural neighbour for `birth_tick <= tick` (or a new C16). No check reads gender today.
+- **Digest/replay risk.** `TickReport` (`domain/decision.py:546`) carries the D96 clock view as
+  **digest-excluded** observability `:655-666`; `AgentTurnReport` fields are digest-included. A
+  per-agent derived age/stage must stay out of `deterministic_digest()` (render-time derivation,
+  not report state) — `tests/e2e/test_determinism.py:27-38` and `orchestrator/consistency.py:
+  118-123` pin the trace digest.
+- **Manifest blast radius.** `tools/prompt_manifest.py:687` hashes `world/demo_v1.json` bytes
+  (`fixture_sha256`) and re-renders the context from it (`mock_context_sha256`), so a prompt-line
+  or fixture change moves both → `evaluate_eligibility` `:703-760` returns `pair_required`
+  (expected-diff shape in `tests/unit/test_prompt_manifest.py:441-497`).
+- **Demo bridge has its own agent Cypher** (`examples/bridge/server.py:263-292`,
+  role/mood/energy/gold) — not manifest-covered; touching it is D103's business, not D97.
+- **mypy strict** covers `src/` but not `tests/` (`pyproject.toml:110-114`); worldgen rows are
+  `list[dict[str, Any]]`, so a new field is validated only through `AgentSeed`/`WorldFixture`.
+
+## Previous survey — 2026-12-28, `main` @ `76b92f9` (D96 + cleanup-D96 merged; pre-D96-a, demo clock theme)
 
 A focused read-only `src-surveyor` pass before **D96-a** (demo clock theme, `examples/`-only): what
 the merged D96 clock surface exposes to a host, what the demo bridge/views forward today, and
