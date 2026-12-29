@@ -1,0 +1,2569 @@
+{
+ "arm": "B_D97",
+ "commit": "f47806b5d3134c741ff6a99b1b92fc5d0fbb6ada",
+ "dirty": false,
+ "command": "uv run python benchmarks/harness/ab_external.py --arm B_D97 --ticks 80 --seed 42 --s2 --system2-every 5 --batch-size 16 --pause 0 --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database neo4j --out benchmarks/results/external/d97-pair/post",
+ "timestamp": "2026-12-29T01:12:46.626009+00:00",
+ "ticks_requested": 80,
+ "ticks_completed": 80,
+ "seed": 42,
+ "agents": [
+  "kael",
+  "barris",
+  "marta"
+ ],
+ "scenario": "demo-42",
+ "batch_size": 16,
+ "system2_every": 5,
+ "database": "neo4j",
+ "provider": "deepseek",
+ "endpoint": "https://api.deepseek.com",
+ "model": "deepseek-flash",
+ "model_resolved": {
+  "id": "deepseek-flash",
+  "name": "DeepSeek-V4.1-Flash",
+  "owned_by": "deepseek"
+ },
+ "capabilities": {
+  "json_schema": true,
+  "json_object": false,
+  "grammar": false
+ },
+ "s2": {
+  "enabled": true,
+  "endpoint": "https://api.deepseek.com",
+  "model": "deepseek-flash",
+  "model_resolved": {
+   "id": "deepseek-flash",
+   "name": "DeepSeek-V4.1-Flash",
+   "owned_by": "deepseek"
+  },
+  "every_n_ticks": 5,
+  "calls": 11,
+  "skipped": 139,
+  "barrier_skipped": 70,
+  "committed": [
+   {
+    "proposal_id": "3f1c9a76-2b4e-4c8d-9a11-7d5e0b62c4a1",
+    "kind": "RELATIONSHIP_DELTA",
+    "tick": 0,
+    "summary": "Barris, stojąc w karczmie naprzeciw Kaela, publicznie zaprzeczył długowi. Wewnętrznie czuje rosnącą czujność wobec wierzyciela — sympatia do Kaela słabnie, a zaufanie lekko spada, bo Kael może teraz naciskać na spłatę. Barris nie wycofuje się z zaprzeczenia, ale wobec Kaela staje się bardziej zdysta",
+    "agent_id": "barris",
+    "summary_stored": "Barris, stojąc w karczmie naprzeciw Kaela, publicznie zaprzeczył długowi. Wewnętrznie czuje rosnącą czujność wobec wierzyciela — sympatia do Kaela słabnie, a zaufanie lekko spada, bo Kael może teraz naciskać na spłatę. Barris nie wycofuje się z zaprzeczenia, ale wobec Kaela staje się bardziej zdystansowany i porywczy.",
+    "summary_cut": false,
+    "summary_chars": 319
+   },
+   {
+    "proposal_id": "c3f1a9d2-7b64-4e8a-9d51-2a6f0e4b7c83",
+    "kind": "RELATIONSHIP_DELTA",
+    "tick": 15,
+    "summary": "Barris oddaje Kaelowi mieszek z 20 grzywnami, ogłaszając koniec długu; Kael przyjmuje złoto, lecz wciąż podejrzliwie żąda wyłożenia reszty na stół. Relacja Kaela wobec Barrisa lekko się ociepla w zaufaniu, bo dług zaczyna być spłacany, ale czujność pozostaje.",
+    "agent_id": "kael",
+    "summary_stored": "Barris oddaje Kaelowi mieszek z 20 grzywnami, ogłaszając koniec długu; Kael przyjmuje złoto, lecz wciąż podejrzliwie żąda wyłożenia reszty na stół. Relacja Kaela wobec Barrisa lekko się ociepla w zaufaniu, bo dług zaczyna być spłacany, ale czujność pozostaje.",
+    "summary_cut": false,
+    "summary_chars": 259
+   },
+   {
+    "proposal_id": "b1c0a7f2-6c3a-4e8e-9f21-3d5b0a7c2e11",
+    "kind": "REFLECTION",
+    "tick": 20,
+    "summary": "Marta stoi wieczorem na Rynku, dokąd przyszła za Barrisem, który przyrzekł wrócić z resztą i przeliczonym długiem. Ma za sobą dostawę: zioła leżą na Rynku, oba zadania zamknięte. Teraz chce przeliczyć grzywny sama, nim noc zapadnie — ostrożna, choć nie wroga wobec nieznajomego.",
+    "agent_id": "marta",
+    "summary_stored": "Marta stoi wieczorem na Rynku, dokąd przyszła za Barrisem, który przyrzekł wrócić z resztą i przeliczonym długiem. Ma za sobą dostawę: zioła leżą na Rynku, oba zadania zamknięte. Teraz chce przeliczyć grzywny sama, nim noc zapadnie — ostrożna, choć nie wroga wobec nieznajomego.",
+    "summary_cut": false,
+    "summary_chars": 278
+   },
+   {
+    "proposal_id": "c1f0a7d2-8e4b-4a53-9c1e-6b2d7f9a3e10",
+    "kind": "RELATIONSHIP_DELTA",
+    "tick": 30,
+    "summary": "Barris oddał dług co do grosza, Kael wobec świadka (Marta) potwierdził, że są kwita, i zaprosił go z powrotem do Karczmy. Napięcie zniknęło — Barris patrzy na Kaela z większym zaufaniem i ciepłem niż wtedy, gdy ten publicznie wyliczał mu dług.",
+    "agent_id": "barris",
+    "summary_stored": "Barris oddał dług co do grosza, Kael wobec świadka (Marta) potwierdził, że są kwita, i zaprosił go z powrotem do Karczmy. Napięcie zniknęło — Barris patrzy na Kaela z większym zaufaniem i ciepłem niż wtedy, gdy ten publicznie wyliczał mu dług.",
+    "summary_cut": false,
+    "summary_chars": 243
+   },
+   {
+    "proposal_id": "6f0b2c1d-8a4e-4f7b-9c2d-1e5a7b3d9f01",
+    "kind": "RELATIONSHIP_DELTA",
+    "tick": 35,
+    "summary": "Kael odnotowuje wewnętrznie: Barris oddał dwadzieścia grzywien co do grosza wobec świadka i dług jest zamknięty — napięcie znikło, podejrzliwość złagodniała, choć teraz Barris nagabywa nieznajomą o kupno noża, co czujność Kaela budzi.",
+    "agent_id": "kael",
+    "summary_stored": "Kael odnotowuje wewnętrznie: Barris oddał dwadzieścia grzywien co do grosza wobec świadka i dług jest zamknięty — napięcie znikło, podejrzliwość złagodniała, choć teraz Barris nagabywa nieznajomą o kupno noża, co czujność Kaela budzi.",
+    "summary_cut": false,
+    "summary_chars": 234
+   },
+   {
+    "proposal_id": "c3f1a7de-5b8e-4c2a-9d61-2f0e7a4b1c93",
+    "kind": "RELATIONSHIP_DELTA",
+    "tick": 40,
+    "summary": "Marta przyjmuje od Kaela gościnę na noc — alkowę z siennikiem i derką przy palenisku oraz obietnicę ziół na świt. Wdzięczność i poczucie bezpieczeństwa wzmacniają jej zaufanie i ciepło wobec szynkarza.",
+    "agent_id": "marta",
+    "summary_stored": "Marta przyjmuje od Kaela gościnę na noc — alkowę z siennikiem i derką przy palenisku oraz obietnicę ziół na świt. Wdzięczność i poczucie bezpieczeństwa wzmacniają jej zaufanie i ciepło wobec szynkarza.",
+    "summary_cut": false,
+    "summary_chars": 201
+   },
+   {
+    "proposal_id": "3f0c1a5e-9d1b-4c7e-b0aa-2f4e6a1d7c92",
+    "kind": "RELATIONSHIP_DELTA",
+    "tick": 45,
+    "summary": "Barris zamyka dzień z poczuciem, że Kael wyciągnął do niego rękę: dług umorzony, dach nad głową i robota przy Karczmie od świtu. Zaufanie i ciepłość wobec szynkarza rosną — barris staje do zamiatania bez zwłoki, tak jak Kael polecił.",
+    "agent_id": "barris",
+    "summary_stored": "Barris zamyka dzień z poczuciem, że Kael wyciągnął do niego rękę: dług umorzony, dach nad głową i robota przy Karczmie od świtu. Zaufanie i ciepłość wobec szynkarza rosną — barris staje do zamiatania bez zwłoki, tak jak Kael polecił.",
+    "summary_cut": false,
+    "summary_chars": 233
+   },
+   {
+    "proposal_id": "7c3e9a2b-1f4d-4b8e-9c2a-5d6f8a0b1c33",
+    "kind": "RELATIONSHIP_DELTA",
+    "tick": 50,
+    "summary": "Kael dogonił Martę na Rynku, dotrzymując obietnicy gościny i ziół na świt; Marta podziękowała za alkowę i nocleg — jego sympatia do zielarki nieco rosnie.",
+    "agent_id": "kael",
+    "summary_stored": "Kael dogonił Martę na Rynku, dotrzymując obietnicy gościny i ziół na świt; Marta podziękowała za alkowę i nocleg — jego sympatia do zielarki nieco rosnie.",
+    "summary_cut": false,
+    "summary_chars": 154
+   },
+   {
+    "proposal_id": "c1a4e2f6-3b7d-4a59-9e21-7d0b6c8f4a12",
+    "kind": "REFLECTION",
+    "tick": 60,
+    "summary": "Barris wraca nocą do karczmy z pustymi rękami — na Rynku wiader nie znalazł, więc robota przy wodzie stoi. Izba już zamieciona, dług u Kaela zamknięty, a on sam w pustej sali czeka na świt i na Kaelowe wezwanie do roboty. Nóż wciąż ma ukryty przy sobie; dumny najemnik nie przyzna, że wrócił z niczym",
+    "agent_id": "barris",
+    "summary_stored": "Barris wraca nocą do karczmy z pustymi rękami — na Rynku wiader nie znalazł, więc robota przy wodzie stoi. Izba już zamieciona, dług u Kaela zamknięty, a on sam w pustej sali czeka na świt i na Kaelowe wezwanie do roboty. Nóż wciąż ma ukryty przy sobie; dumny najemnik nie przyzna, że wrócił z niczym.",
+    "summary_cut": false,
+    "summary_chars": 301
+   },
+   {
+    "proposal_id": "c3f1e0d2-7a4b-4b8e-9c6d-2f5a8b1e4d70",
+    "kind": "RELATIONSHIP_DELTA",
+    "tick": 70,
+    "summary": "Kael widzi, że Marta sama wychodzi z propozycją oddania ziół od razu, zamiast czekać z nimi do świtu — jej gotowość i elastyczność na plus, choć chłód wobec jej wcześniejszego trwania przy Rynku jeszcze nie znikł.",
+    "agent_id": "kael",
+    "summary_stored": "Kael widzi, że Marta sama wychodzi z propozycją oddania ziół od razu, zamiast czekać z nimi do świtu — jej gotowość i elastyczność na plus, choć chłód wobec jej wcześniejszego trwania przy Rynku jeszcze nie znikł.",
+    "summary_cut": false,
+    "summary_chars": 213
+   }
+  ],
+  "committed_by_kind": {
+   "REFLECTION": 2,
+   "RELATIONSHIP_DELTA": 8
+  },
+  "committed_count": 10,
+  "rejected_by_kind": {},
+  "rejected": [],
+  "rejected_count": 0,
+  "rejection_reasons": {},
+  "last_rejection": null,
+  "id_leakage": {
+   "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+   "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+   "scanned": 10,
+   "with_id_leakage": 0,
+   "leakage_ratio": 0.0,
+   "wilson_95": [
+    0.0,
+    0.2775
+   ],
+   "matches": 0,
+   "by_category": {},
+   "matched": {},
+   "examples": []
+  }
+ },
+ "capture_rejections": true,
+ "capture_prompts": false,
+ "prompt_sidecar": null,
+ "rejection_excerpt_chars": 2048,
+ "max_context_tokens": 1200,
+ "max_decision_tokens": 1600,
+ "retries": 2,
+ "ttft_deadline_ms": 30000,
+ "timeout_ms": 60000,
+ "reset_verified": true,
+ "planner": true,
+ "activation_scheduler": {
+  "setting": "Settings.cognitive_budget",
+  "cognitive_budget": 8,
+  "ticks": 80,
+  "per_tick_active": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   2,
+   3,
+   3,
+   3,
+   3,
+   2,
+   2,
+   3,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   2,
+   3,
+   3,
+   1,
+   0,
+   0,
+   0,
+   1,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   3,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   3,
+   2,
+   2,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   3,
+   3,
+   3,
+   3,
+   3,
+   2,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0
+  ],
+  "active_histogram": {
+   "0": 40,
+   "1": 9,
+   "2": 7,
+   "3": 24
+  },
+  "max_active_observed": 3,
+  "ticks_at_cap": 0
+ },
+ "wall_s": 319.84,
+ "pause_s": 0.0,
+ "metrics": {
+  "turns": 95,
+  "turn_count": 95,
+  "degraded": 1,
+  "degraded_rate": 0.0105,
+  "conflict_retry": 3,
+  "attempts": 99,
+  "repairs": 4,
+  "repair_rate": 0.0421,
+  "repair_rate_all_turns": 0.0421,
+  "multi_attempt_turns": 4,
+  "multi_attempt_rate": 0.0421,
+  "multi_attempt_rate_all_turns": 0.0421,
+  "unclassified_multi_attempt_turns": 0,
+  "schema_repairs": 4,
+  "schema_repair_rate": 0.0421,
+  "schema_repair_rate_all_turns": 0.0421,
+  "turns_without_transport": 95,
+  "transport_failures": 0,
+  "transport_failure_rate": 0.0,
+  "transport_causes": {},
+  "dropped_keys": 6,
+  "dropped_key_histogram": {
+   "action.dialogue": 5,
+   "reasoning": 1
+  },
+  "hoisted_keys": 83,
+  "hoisted_key_histogram": {
+   "action.rationale": 22,
+   "dialogue": 47,
+   "rationale": 14
+  },
+  "repetitions_blocked": 1,
+  "E_EMPTY_RESPONSE": 0,
+  "truncated": 0,
+  "repair_outcomes": {
+   "E_DISTRUST": {
+    "recovered": 2,
+    "recovered_on_attempt_2": 2,
+    "degraded": 0
+   },
+   "E_REF_UNKNOWN_AGENT": {
+    "recovered": 0,
+    "recovered_on_attempt_2": 0,
+    "degraded": 1
+   },
+   "E_REPEATED_DIALOGUE": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   },
+   "E_SCHEMA_MISSING_FIELD": {
+    "recovered": 1,
+    "recovered_on_attempt_2": 0,
+    "degraded": 0
+   },
+   "E_TARGET_LEFT": {
+    "recovered": 4,
+    "recovered_on_attempt_2": 1,
+    "degraded": 0
+   }
+  },
+  "finish_reason": {
+   "none": 88,
+   "stop": 7
+  },
+  "errors": {
+   "E_DISTRUST": 2,
+   "E_REF_UNKNOWN_AGENT": 1,
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_MISSING_FIELD": 1,
+   "E_TARGET_LEFT": 4
+  },
+  "error_details": {
+   "E_DISTRUST [/action/target_agent_id]": 2,
+   "E_TARGET_LEFT [/action/target_agent_id]": 1,
+   "Field required [action.SPEAK_TO.rationale]": 1,
+   "guard=speak_target_present node=barris expected=co_located actual=target_left": 1,
+   "guard=speak_target_present node=kael expected=co_located actual=target_left": 1,
+   "guard=speak_target_present node=marta expected=co_located actual=target_left": 1,
+   "guard=unknown node=graph expected=none actual=unknown": 1,
+   "repeated dialogue within 18 ticks: Kaelu, kąt i robota przy Karczmie — nic więcej mi nie trzeba, siadam i odpoczywa": 1
+  },
+  "missing_fields": {
+   "/action/target_agent_id": 3,
+   "action.SPEAK_TO.rationale": 1
+  },
+  "extra_key_rejections": 0,
+  "missing_rationale_rejections": 1,
+  "hoistable_rationale_rejections": 0,
+  "decision_rationale_missing_rejections": 0,
+  "unclassified_rationale_rejections": 0,
+  "missing_dialogue_rejections": 0,
+  "hoistable_dialogue_rejections": 0,
+  "decision_dialogue_missing_rejections": 0,
+  "unclassified_dialogue_rejections": 0,
+  "degraded_reasons": {
+   "E_REF_UNKNOWN_AGENT": 1
+  },
+  "turn_errors": {
+   "E_DISTRUST": 2,
+   "E_REF_UNKNOWN_AGENT": 1,
+   "E_REPEATED_DIALOGUE": 1,
+   "E_SCHEMA_MISSING_FIELD": 1,
+   "E_TARGET_LEFT": 1
+  },
+  "stale_snapshot": 0,
+  "external_events": 3,
+  "external_events_skipped": 0,
+  "adapter_failures": {
+   "apply_actions": 30,
+   "on_tick_end": 30
+  },
+  "actions": {
+   "BEGIN_TASK": 9,
+   "COMPLETE_TASK": 7,
+   "IMPROVISE": 5,
+   "INTERACT_WITH": 5,
+   "MOVE_TO": 16,
+   "SPEAK_TO": 49,
+   "WAIT": 4
+  },
+  "completed_tasks": 7,
+  "claims_completed_tasks": 7,
+  "improv_commits": 5,
+  "improv_degraded": 0,
+  "cypher_leak_on_what": 0,
+  "intent_commits": 0,
+  "intent_unsupported": {
+   "repairable": 0,
+   "recovered": 0,
+   "degraded": 0
+  },
+  "intent_resolved_by_action": {},
+  "intent_resolved_by_rule": {},
+  "answerhood": {
+   "question_predicate": "'?' or a token in QUESTION_TOKENS (lexical proxy, not comprehension)",
+   "question_markers": {
+    "?": 4,
+    "gdzie": 4,
+    "powiedz": 9
+   },
+   "questions": 17,
+   "answered_5": 16,
+   "answered_15": 17,
+   "answered_5_ratio": 0.9412,
+   "answered_5_wilson_95": [
+    0.7302,
+    0.9895
+   ],
+   "answered_15_ratio": 1.0,
+   "answered_15_wilson_95": [
+    0.8157,
+    1.0
+   ],
+   "unanswered_examples": [
+    {
+     "tick": 45,
+     "asker": "marta",
+     "addressee": "kael",
+     "marker": "powiedz",
+     "dialogue": "Dzień dobry, Kaelu — dziękuję za nocleg; powiedz tylko, czy zioła na świt już czekają, bo zaraz ruszam na Rynek do pracy."
+    }
+   ],
+   "unanswered_15_examples": [],
+   "windows": {
+    "5": {
+     "count": 16,
+     "n": 17,
+     "ratio": 0.9412,
+     "wilson_95": [
+      0.7302,
+      0.9895
+     ]
+    },
+    "15": {
+     "count": 17,
+     "n": 17,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.8157,
+      1.0
+     ]
+    }
+   },
+   "answered_any": {
+    "5": {
+     "count": 16,
+     "n": 17,
+     "ratio": 0.9412,
+     "wilson_95": [
+      0.7302,
+      0.9895
+     ]
+    },
+    "15": {
+     "count": 17,
+     "n": 17,
+     "ratio": 1.0,
+     "wilson_95": [
+      0.8157,
+      1.0
+     ]
+    }
+   },
+   "answered_lexical": {
+    "5": {
+     "count": 15,
+     "n": 17,
+     "ratio": 0.8824,
+     "wilson_95": [
+      0.6566,
+      0.9671
+     ]
+    },
+    "15": {
+     "count": 16,
+     "n": 17,
+     "ratio": 0.9412,
+     "wilson_95": [
+      0.7302,
+      0.9895
+     ]
+    }
+   },
+   "reply_was_question": {
+    "5": 2,
+    "15": 2
+   },
+   "reply_was_question_ratio": {
+    "5": {
+     "count": 2,
+     "n": 17,
+     "ratio": 0.1176,
+     "wilson_95": [
+      0.0329,
+      0.3434
+     ]
+    },
+    "15": {
+     "count": 2,
+     "n": 17,
+     "ratio": 0.1176,
+     "wilson_95": [
+      0.0329,
+      0.3434
+     ]
+    }
+   },
+   "tick_distance": {
+    "5": {
+     "1": 16
+    },
+    "15": {
+     "1": 16,
+     "11": 1
+    }
+   },
+   "same_tick_replies": {
+    "5": 9,
+    "15": 9
+   },
+   "questions_in_horizon_window": {
+    "5": 0,
+    "15": 4
+   },
+   "answerable_questions": {
+    "5": 17,
+    "15": 13
+   },
+   "lexical_overlap_rule": "casefolded, punctuation to space, tokens of length > 1 removed when in ANSWERHOOD_STOPWORDS; a reply is lexical if it shares any content token or adjacent content bigram with the question (disclosed lexical proxy, not comprehension)",
+   "horizon_window_rule": "a question at tick T is in the final-window set for window k when T > max_tick - k (structurally unanswerable because fewer than k ticks remain)"
+  },
+  "outcome": {
+   "effects_available": true,
+   "claims_completed_tasks": 7,
+   "claims_n": 95,
+   "verified_task_closures": 2,
+   "verified_task_closures_n": 3,
+   "verified_task_failures": 0,
+   "verified_effect_changes": 3,
+   "verified_effect_changes_n": 6,
+   "effects": {
+    "intended_fact": "f_seed_debt",
+    "intended_fact_mutated": true,
+    "intended_task": "t_seed_debt",
+    "intended_task_closed": true,
+    "item_owner_changes": [
+     {
+      "tick": 15,
+      "item": "i_mieszec",
+      "from": "barris",
+      "to": "kael"
+     }
+    ],
+    "debt_amounts": {
+     "f_seed_debt": 0
+    },
+    "rejected_task_claims": [
+     {
+      "tick": 10,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 14,
+      "agent": "marta",
+      "task": "daily:1:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 16,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 28,
+      "agent": "barris",
+      "task": "daily:1:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 28,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 29,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 29,
+      "agent": "marta",
+      "task": "daily:2:marta:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 36,
+      "agent": "kael",
+      "task": "daily:2:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 41,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 44,
+      "agent": "barris",
+      "task": "daily:3:barris:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 45,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 57,
+      "agent": "kael",
+      "task": "daily:3:kael:0",
+      "reason": "unknown_task"
+     },
+     {
+      "tick": 70,
+      "agent": "kael",
+      "task": "daily:4:kael:0",
+      "reason": "unknown_task"
+     }
+    ]
+   },
+   "task_transitions": [
+    {
+     "tick": 11,
+     "agent": "kael",
+     "task": "t_seed_debt",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 11,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "claim",
+     "from": "open",
+     "to": "in_progress",
+     "outcome": null
+    },
+    {
+     "tick": 13,
+     "agent": "marta",
+     "task": "t_seed_herbs",
+     "kind": "close",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": "SUCCESS"
+    },
+    {
+     "tick": 15,
+     "agent": "barris",
+     "task": "t_seed_debt",
+     "kind": "settle",
+     "from": "in_progress",
+     "to": "done",
+     "outcome": null
+    }
+   ],
+   "final_task_status": {
+    "t_seed_debt": "done",
+    "t_seed_herbs": "done",
+    "t_seed_roof": "open"
+   },
+   "final_item_owners": {
+    "i_list": "marta",
+    "i_mieszec": "kael",
+    "i_noz": "barris",
+    "i_ziola": "marta"
+   },
+   "claims": [
+    {
+     "tick": 13,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 14,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 28,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 29,
+     "agent": "marta",
+     "degraded": false
+    },
+    {
+     "tick": 36,
+     "agent": "kael",
+     "degraded": false
+    },
+    {
+     "tick": 44,
+     "agent": "barris",
+     "degraded": false
+    },
+    {
+     "tick": 57,
+     "agent": "kael",
+     "degraded": false
+    }
+   ]
+  },
+  "events_kept": 1427,
+  "events_dropped": 1095,
+  "context_tokens_mean": 1158.8,
+  "context_tokens_max": 1200,
+  "truncated_turns": 83,
+  "ttft_p50_ms": 2326,
+  "ttft_p95_ms": 5184,
+  "tick_duration_ms_p50": 3433,
+  "tick_duration_ms_p95": 14485,
+  "tick_duration_ms_mean": 3997.5,
+  "tick_duration_ms_max": 24051,
+  "degeneracy": {
+   "utterances": 49,
+   "distinct_utterances": 49,
+   "verbatim_duplicates": 0,
+   "distinct_opener_ratio": 0.3878,
+   "distinct_first_content_token_ratio": 0.7347,
+   "six_gram_reuse": {
+    "positions": 748,
+    "reused_positions": 10,
+    "reused_ratio": 0.0134,
+    "max_document_frequency": 2,
+    "top": "kąt do spania na tę noc"
+   },
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 49,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0727
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 49,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0727
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   },
+   "id_leakage": {
+    "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+    "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+    "scanned": 49,
+    "with_id_leakage": 0,
+    "leakage_ratio": 0.0,
+    "wilson_95": [
+     0.0,
+     0.0727
+    ],
+    "matches": 0,
+    "by_category": {},
+    "matched": {},
+    "examples": [],
+    "s2_summaries": {
+     "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+     "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+     "scanned": 10,
+     "with_id_leakage": 0,
+     "leakage_ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.2775
+     ],
+     "matches": 0,
+     "by_category": {},
+     "matched": {},
+     "examples": []
+    }
+   },
+   "mattr_50": 0.9698,
+   "intervals": {
+    "distinct_opener_ratio": {
+     "count": 19,
+     "n": 49,
+     "ratio": 0.3878,
+     "wilson_95": [
+      0.2643,
+      0.5275
+     ]
+    },
+    "six_gram_reuse.reused_ratio": {
+     "count": 10,
+     "n": 748,
+     "ratio": 0.0134,
+     "wilson_95": [
+      0.0073,
+      0.0244
+     ]
+    },
+    "engine_vocabulary.leakage_ratio": {
+     "count": 0,
+     "n": 49,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0727
+     ]
+    },
+    "engine_vocabulary.prompt_mandated_time": {
+     "count": 0,
+     "n": 49,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0727
+     ]
+    },
+    "engine_vocabulary.engine_keys": {
+     "count": 0,
+     "n": 49,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0727
+     ]
+    }
+   },
+   "by_speaker": {
+    "barris": {
+     "utterances": 18,
+     "distinct_utterances": 18,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4444,
+     "distinct_first_content_token_ratio": 0.8889,
+     "six_gram_reuse": {
+      "positions": 265,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a bez wiader nie mam czym"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "id_leakage": {
+      "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+      "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+      "scanned": 18,
+      "with_id_leakage": 0,
+      "leakage_ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1759
+      ],
+      "matches": 0,
+      "by_category": {},
+      "matched": {},
+      "examples": []
+     },
+     "mattr_50": 0.9847,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 8,
+       "n": 18,
+       "ratio": 0.4444,
+       "wilson_95": [
+        0.2456,
+        0.6628
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 265,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0143
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 18,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1759
+       ]
+      }
+     }
+    },
+    "kael": {
+     "utterances": 19,
+     "distinct_utterances": 19,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.5789,
+     "distinct_first_content_token_ratio": 0.8947,
+     "six_gram_reuse": {
+      "positions": 279,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a drzwi do izby zamknij na"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 19,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1682
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 19,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1682
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "id_leakage": {
+      "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+      "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+      "scanned": 19,
+      "with_id_leakage": 0,
+      "leakage_ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.1682
+      ],
+      "matches": 0,
+      "by_category": {},
+      "matched": {},
+      "examples": []
+     },
+     "mattr_50": 0.9611,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 11,
+       "n": 19,
+       "ratio": 0.5789,
+       "wilson_95": [
+        0.3628,
+        0.7686
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 279,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0136
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 19,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1682
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 19,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1682
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 19,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1682
+       ]
+      }
+     }
+    },
+    "marta": {
+     "utterances": 12,
+     "distinct_utterances": 12,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3333,
+     "distinct_first_content_token_ratio": 0.75,
+     "six_gram_reuse": {
+      "positions": 204,
+      "reused_positions": 2,
+      "reused_ratio": 0.0098,
+      "max_document_frequency": 2,
+      "top": "na świt doniosę je do karczmy"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 12,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2425
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 12,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2425
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "id_leakage": {
+      "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+      "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+      "scanned": 12,
+      "with_id_leakage": 0,
+      "leakage_ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.2425
+      ],
+      "matches": 0,
+      "by_category": {},
+      "matched": {},
+      "examples": []
+     },
+     "mattr_50": 0.9614,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 4,
+       "n": 12,
+       "ratio": 0.3333,
+       "wilson_95": [
+        0.1381,
+        0.6094
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 2,
+       "n": 204,
+       "ratio": 0.0098,
+       "wilson_95": [
+        0.0027,
+        0.035
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 12,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2425
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 12,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2425
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 12,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2425
+       ]
+      }
+     }
+    }
+   },
+   "by_pair": {
+    "barris->kael": {
+     "utterances": 14,
+     "distinct_utterances": 14,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.3571,
+     "distinct_first_content_token_ratio": 0.9286,
+     "six_gram_reuse": {
+      "positions": 209,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a dług mój wobec ciebie stoi"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "id_leakage": {
+      "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+      "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+      "scanned": 14,
+      "with_id_leakage": 0,
+      "leakage_ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.2153
+      ],
+      "matches": 0,
+      "by_category": {},
+      "matched": {},
+      "examples": []
+     },
+     "mattr_50": 0.9851,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 5,
+       "n": 14,
+       "ratio": 0.3571,
+       "wilson_95": [
+        0.1634,
+        0.6124
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 209,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.018
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      }
+     }
+    },
+    "barris->marta": {
+     "utterances": 4,
+     "distinct_utterances": 4,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.75,
+     "distinct_first_content_token_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 56,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a bez wiader nie mam czym"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "id_leakage": {
+      "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+      "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+      "scanned": 4,
+      "with_id_leakage": 0,
+      "leakage_ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.4899
+      ],
+      "matches": 0,
+      "by_category": {},
+      "matched": {},
+      "examples": []
+     },
+     "mattr_50": 0.9833,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 3,
+       "n": 4,
+       "ratio": 0.75,
+       "wilson_95": [
+        0.3006,
+        0.9544
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 56,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0642
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 4,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4899
+       ]
+      }
+     }
+    },
+    "kael->barris": {
+     "utterances": 14,
+     "distinct_utterances": 14,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.6429,
+     "distinct_first_content_token_ratio": 0.8571,
+     "six_gram_reuse": {
+      "positions": 202,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a gdy pył zniknie weź wiadra"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "id_leakage": {
+      "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+      "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+      "scanned": 14,
+      "with_id_leakage": 0,
+      "leakage_ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.2153
+      ],
+      "matches": 0,
+      "by_category": {},
+      "matched": {},
+      "examples": []
+     },
+     "mattr_50": 0.9648,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 9,
+       "n": 14,
+       "ratio": 0.6429,
+       "wilson_95": [
+        0.3876,
+        0.8366
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 202,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0187
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      }
+     }
+    },
+    "kael->marta": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4,
+     "distinct_first_content_token_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 77,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a drzwi do izby zamknij na"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "id_leakage": {
+      "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+      "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+      "scanned": 5,
+      "with_id_leakage": 0,
+      "leakage_ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.4345
+      ],
+      "matches": 0,
+      "by_category": {},
+      "matched": {},
+      "examples": []
+     },
+     "mattr_50": 0.9508,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 5,
+       "ratio": 0.4,
+       "wilson_95": [
+        0.1176,
+        0.7693
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 77,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0475
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "marta->barris": {
+     "utterances": 5,
+     "distinct_utterances": 5,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.4,
+     "distinct_first_content_token_ratio": 1.0,
+     "six_gram_reuse": {
+      "positions": 81,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "ale kael przed chwilą mówił że"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "id_leakage": {
+      "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+      "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+      "scanned": 5,
+      "with_id_leakage": 0,
+      "leakage_ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.4345
+      ],
+      "matches": 0,
+      "by_category": {},
+      "matched": {},
+      "examples": []
+     },
+     "mattr_50": 0.9681,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 5,
+       "ratio": 0.4,
+       "wilson_95": [
+        0.1176,
+        0.7693
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 81,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0453
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 5,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.4345
+       ]
+      }
+     }
+    },
+    "marta->kael": {
+     "utterances": 7,
+     "distinct_utterances": 7,
+     "verbatim_duplicates": 0,
+     "distinct_opener_ratio": 0.2857,
+     "distinct_first_content_token_ratio": 0.5714,
+     "six_gram_reuse": {
+      "positions": 123,
+      "reused_positions": 0,
+      "reused_ratio": 0.0,
+      "max_document_frequency": 1,
+      "top": "a o świcie wezmę zioła i"
+     },
+     "engine_vocabulary": {
+      "utterances_with_engine_vocabulary": 0,
+      "leakage_ratio": 0.0,
+      "matched": {},
+      "prompt_mandated_time": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ],
+       "matches": 0,
+       "matched": {}
+      },
+      "engine_keys": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ],
+       "matches": 0,
+       "matched": {}
+      }
+     },
+     "id_leakage": {
+      "pattern": "(?P<agent_id>\\bagent[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<location_id>\\bloc[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<item_id>\\bitem[a-ząćęłńóśźż]*[\\s_-]*\\d{2,}\\b)|(?P<task_id>\\bt_[A-Za-z0-9_]+\\b)|(?P<handle>(?<![A-Za-z0-9])(?:a|l|i|t):[A-Za-z0-9_]+)",
+      "definition": "regex over verbatim text (not normalised tokens): agent|agenta <digits>, loc_*/item_*/t_* keys and a:/l:/i:/t: handles; prompt-mandated time words such as 'tick' are not matched",
+      "scanned": 7,
+      "with_id_leakage": 0,
+      "leakage_ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.3543
+      ],
+      "matches": 0,
+      "by_category": {},
+      "matched": {},
+      "examples": []
+     },
+     "mattr_50": 0.9566,
+     "intervals": {
+      "distinct_opener_ratio": {
+       "count": 2,
+       "n": 7,
+       "ratio": 0.2857,
+       "wilson_95": [
+        0.0822,
+        0.6411
+       ]
+      },
+      "six_gram_reuse.reused_ratio": {
+       "count": 0,
+       "n": 123,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.0303
+       ]
+      },
+      "engine_vocabulary.leakage_ratio": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      },
+      "engine_vocabulary.prompt_mandated_time": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      },
+      "engine_vocabulary.engine_keys": {
+       "count": 0,
+       "n": 7,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.3543
+       ]
+      }
+     }
+    }
+   },
+   "adjacency": {
+    "near_duplicate_ratio_threshold": 0.85,
+    "windows": {
+     "5": {
+      "count": 0,
+      "n": 38,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0918
+      ],
+      "examples": []
+     },
+     "15": {
+      "count": 0,
+      "n": 44,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0803
+      ],
+      "examples": []
+     }
+    },
+    "by_speaker": {
+     "barris": {
+      "5": {
+       "count": 0,
+       "n": 14,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2153
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 16,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1936
+       ]
+      }
+     },
+     "kael": {
+      "5": {
+       "count": 0,
+       "n": 15,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2039
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 17,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.1843
+       ]
+      }
+     },
+     "marta": {
+      "5": {
+       "count": 0,
+       "n": 9,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2992
+       ]
+      },
+      "15": {
+       "count": 0,
+       "n": 11,
+       "ratio": 0.0,
+       "wilson_95": [
+        0.0,
+        0.2588
+       ]
+      }
+     }
+    }
+   },
+   "bootstrap": {
+    "resamples": 1000,
+    "seed": 20251025,
+    "band": [
+     0.05,
+     0.95
+    ],
+    "six_gram_reuse": [
+     0.0042,
+     0.0234
+    ],
+    "distinct_opener_ratio": [
+     0.2245,
+     0.3469
+    ],
+    "prompt_mandated_time": [
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "evaluation": {
+   "turns": 95,
+   "verified_task_closures": 2,
+   "claims_completed_tasks": 7,
+   "task_claim_precision": 0.2857,
+   "non_wait_turns": 91,
+   "non_wait_rate": 0.9579,
+   "move_commits": 16,
+   "arrival_errors": 0,
+   "agents_in_transit_at_horizon": 0,
+   "in_transit_agents": [],
+   "speak_commits": 49,
+   "improv_commits": 5,
+   "improv_degraded": 0,
+   "cypher_leak_on_what": 0,
+   "condition_refusal": {
+    "repairable": 0,
+    "recovered": 0,
+    "degraded": 0,
+    "commit_guard_degraded": 0
+   },
+   "intent_commits": 0,
+   "intent_unsupported": {
+    "repairable": 0,
+    "recovered": 0,
+    "degraded": 0
+   },
+   "intent_resolved_by_action": {},
+   "intent_resolved_by_rule": {},
+   "effect_changes": 3,
+   "stimulus_followups": 48,
+   "thread_count": 9,
+   "longest_thread_ticks": 9,
+   "threads_with_both_speakers": 7,
+   "threads_with_a_commit": 8,
+   "thread_span_ratio": 0.1125,
+   "claims_checked": 7,
+   "claims_with_matching_closure": 1,
+   "claims_with_failed_transition": 0,
+   "addresses_checked": 49,
+   "named_matches": 40,
+   "unresolvable_addresses": 0,
+   "name_match_ratio": 0.8163,
+   "unresolvable_address_ratio": 0.0,
+   "name_match_rule": "stem-prefix match on the target roster first name (casefolded, punctuation to space, first 4 chars; Polish vocative tolerated)",
+   "distinct_first_content_token_ratio": 0.7347,
+   "dialogue_degeneracy": {
+    "six_gram_reuse": {
+     "positions": 748,
+     "reused_positions": 10,
+     "reused_ratio": 0.0134,
+     "max_document_frequency": 2,
+     "top": "kąt do spania na tę noc"
+    },
+    "distinct_opener_ratio": 0.3878,
+    "engine_vocabulary": {
+     "utterances_with_engine_vocabulary": 0,
+     "leakage_ratio": 0.0,
+     "matched": {},
+     "prompt_mandated_time": {
+      "count": 0,
+      "n": 49,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0727
+      ],
+      "matches": 0,
+      "matched": {}
+     },
+     "engine_keys": {
+      "count": 0,
+      "n": 49,
+      "ratio": 0.0,
+      "wilson_95": [
+       0.0,
+       0.0727
+      ],
+      "matches": 0,
+      "matched": {}
+     }
+    }
+   }
+  },
+  "society": {
+   "turns_per_tick": 1.1875,
+   "task_throughput_per_world_day": 0.5,
+   "task_throughput_detail": {
+    "completed_tasks": 2,
+    "completed_tasks_source": "verified_task_closures",
+    "world_days": 4.0,
+    "ticks_per_world_day": 20
+   },
+   "trust_graph": {
+    "available": true,
+    "source": "Neo4j KNOWS graph snapshot at horizon",
+    "nodes": 3,
+    "edges": 6,
+    "mean_degree": 2.0,
+    "density": 1.0,
+    "relationship_deltas": 8,
+    "definition": "directed active KNOWS edges between agents; mean_degree=edges/nodes; density=edges/(nodes*(nodes-1))"
+   },
+   "speech": {
+    "utterances": 49,
+    "by_speaker": {
+     "barris": 18,
+     "kael": 19,
+     "marta": 12
+    },
+    "distinct_speakers": 3,
+    "source": "degeneracy.by_speaker"
+   },
+   "fairness": {
+    "available": true,
+    "source": "scenario_effects.roster",
+    "roster_size": 3,
+    "agents_silent": [],
+    "silent_agents": 0,
+    "speakers_in_roster": 3,
+    "utterances": 49,
+    "speech_share_max": 0.3878,
+    "speech_share_min": 0.2449,
+    "speech_entropy_normalised": 0.9829
+   },
+   "activation_routine": {
+    "mean_activation_ratio": 0.3958,
+    "routine_per_tick": [
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     2,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     1,
+     0,
+     2,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     1,
+     0,
+     0,
+     2,
+     3,
+     3,
+     3,
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     2,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     2,
+     0,
+     1,
+     1,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     3,
+     2,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     2,
+     2,
+     3,
+     3,
+     3,
+     3
+    ],
+    "routine_records_total": 145,
+    "routine_agent_share_per_tick": 0.6042,
+    "routine_kinds": {
+     "drift": 33,
+     "keep": 35,
+     "rest": 46,
+     "tend": 31
+    }
+   },
+   "social_threads": {
+    "reused_from": "evaluation",
+    "keys": [
+     "thread_count",
+     "longest_thread_ticks",
+     "threads_with_both_speakers"
+    ]
+   }
+  }
+ },
+ "evaluation": {
+  "turns": 95,
+  "verified_task_closures": 2,
+  "claims_completed_tasks": 7,
+  "task_claim_precision": 0.2857,
+  "non_wait_turns": 91,
+  "non_wait_rate": 0.9579,
+  "move_commits": 16,
+  "arrival_errors": 0,
+  "agents_in_transit_at_horizon": 0,
+  "in_transit_agents": [],
+  "speak_commits": 49,
+  "improv_commits": 5,
+  "improv_degraded": 0,
+  "cypher_leak_on_what": 0,
+  "condition_refusal": {
+   "repairable": 0,
+   "recovered": 0,
+   "degraded": 0,
+   "commit_guard_degraded": 0
+  },
+  "intent_commits": 0,
+  "intent_unsupported": {
+   "repairable": 0,
+   "recovered": 0,
+   "degraded": 0
+  },
+  "intent_resolved_by_action": {},
+  "intent_resolved_by_rule": {},
+  "effect_changes": 3,
+  "stimulus_followups": 48,
+  "thread_count": 9,
+  "longest_thread_ticks": 9,
+  "threads_with_both_speakers": 7,
+  "threads_with_a_commit": 8,
+  "thread_span_ratio": 0.1125,
+  "claims_checked": 7,
+  "claims_with_matching_closure": 1,
+  "claims_with_failed_transition": 0,
+  "addresses_checked": 49,
+  "named_matches": 40,
+  "unresolvable_addresses": 0,
+  "name_match_ratio": 0.8163,
+  "unresolvable_address_ratio": 0.0,
+  "name_match_rule": "stem-prefix match on the target roster first name (casefolded, punctuation to space, first 4 chars; Polish vocative tolerated)",
+  "distinct_first_content_token_ratio": 0.7347,
+  "dialogue_degeneracy": {
+   "six_gram_reuse": {
+    "positions": 748,
+    "reused_positions": 10,
+    "reused_ratio": 0.0134,
+    "max_document_frequency": 2,
+    "top": "kąt do spania na tę noc"
+   },
+   "distinct_opener_ratio": 0.3878,
+   "engine_vocabulary": {
+    "utterances_with_engine_vocabulary": 0,
+    "leakage_ratio": 0.0,
+    "matched": {},
+    "prompt_mandated_time": {
+     "count": 0,
+     "n": 49,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0727
+     ],
+     "matches": 0,
+     "matched": {}
+    },
+    "engine_keys": {
+     "count": 0,
+     "n": 49,
+     "ratio": 0.0,
+     "wilson_95": [
+      0.0,
+      0.0727
+     ],
+     "matches": 0,
+     "matched": {}
+    }
+   }
+  }
+ },
+ "degradation": {
+  "arm": "B_D97",
+  "group": "B_D97",
+  "seed": 42,
+  "turns": 95,
+  "degraded": 1,
+  "degraded_rate": 0.0105,
+  "degraded_reasons": {
+   "E_REF_UNKNOWN_AGENT": 1
+  },
+  "reducible_degraded": 1,
+  "reducible_rate": 0.0105,
+  "reducible_reasons": {
+   "E_REF_UNKNOWN_AGENT": 1
+  },
+  "transport_degraded": 0,
+  "transport_reasons": {},
+  "transport_failures": 0,
+  "transport_causes": {}
+ },
+ "dialogue": [
+  {
+   "tick": 72,
+   "actor": "kael",
+   "target": null,
+   "summary": "wyrusza z Karczma do Rynek: Karczma -> Rynek",
+   "kind": "movement",
+   "event_key": "e_ab:B_D97:72:kael:move",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 73,
+   "actor": "barris",
+   "target": null,
+   "summary": "Barris wynosi dwa wiadra na podwórze, czerpie wodę ze studni i wraca do karczmy, ustawiając pełne wiadra za szynkwasem obok zebranych kubków.",
+   "kind": "action",
+   "event_key": "e_ab:B_D97:73:barris:improv",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 73,
+   "actor": "barris",
+   "target": null,
+   "summary": "Marto, pilnuj szynkwasu — ja z wiadrami lecę po wodę i zaraz wracam.",
+   "kind": "dialogue",
+   "event_key": "e_ab:B_D97:73:barris:speak:1",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 73,
+   "actor": "marta",
+   "target": null,
+   "summary": "Skoro wiadra się znalazły, wracam na Rynek pilnować swojej roboty.",
+   "kind": "dialogue",
+   "event_key": "e_ab:B_D97:73:marta:speak:0",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 73,
+   "actor": "marta",
+   "target": null,
+   "summary": "wyrusza z Karczma do Rynek: Karczma -> Rynek",
+   "kind": "movement",
+   "event_key": "e_ab:B_D97:73:marta:move",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 74,
+   "actor": "barris",
+   "target": null,
+   "summary": "Woda stoi za szynkwasem, kubki umyte — karczma gotowa, niech no kto zajrzy!",
+   "kind": "dialogue",
+   "event_key": "e_ab:B_D97:74:barris:speak:1",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 74,
+   "actor": "barris",
+   "target": null,
+   "summary": "czeka",
+   "kind": "reflection",
+   "event_key": "e_ab:B_D97:74:barris:idle",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 74,
+   "actor": "kael",
+   "target": null,
+   "summary": "przybywa do Rynek: Karczma -> Rynek",
+   "kind": "movement",
+   "event_key": "e_move:kael:74:arrive",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 75,
+   "actor": "barris",
+   "target": null,
+   "summary": "Karczma stoi otworem — idę na Rynek, niech no kto wie, że u mnie już czysto i woda stoi!",
+   "kind": "dialogue",
+   "event_key": "e_ab:B_D97:75:barris:speak:0",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 75,
+   "actor": "marta",
+   "target": null,
+   "summary": "przybywa do Rynek: Karczma -> Rynek",
+   "kind": "movement",
+   "event_key": "e_move:marta:75:arrive",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 75,
+   "actor": "barris",
+   "target": null,
+   "summary": "wyrusza z Karczma do Rynek: Karczma -> Rynek",
+   "kind": "movement",
+   "event_key": "e_ab:B_D97:75:barris:move",
+   "in_degeneracy_corpus": false
+  },
+  {
+   "tick": 77,
+   "actor": "barris",
+   "target": null,
+   "summary": "przybywa do Rynek: Karczma -> Rynek",
+   "kind": "movement",
+   "event_key": "e_move:barris:77:arrive",
+   "in_degeneracy_corpus": false
+  }
+ ],
+ "dialogue_sample_selection": {
+  "kind_filter": "mixed",
+  "window": 40,
+  "limit_per_agent": 20,
+  "cap": 12,
+  "order": "one recent_events_targets query per roster agent (newest first, limit_per_agent); deduplicate by (tick, summary); sort ascending by (tick, summary); keep the last cap rows (highest ticks); mixed event kinds, not a speech-only corpus",
+  "source_query": "recent_events_targets (harness-only, with named listener target)",
+  "dedup_key": "(tick, summary)",
+  "speech_only_filter": "dialogue_speech_only is the subset of this selected sample with in_degeneracy_corpus=true"
+ },
+ "dialogue_speech_only": [],
+ "trace": "benchmarks/results/external/d97-pair/post/trace.jsonl",
+ "model_tiers": {
+  "s1": {
+   "model": "deepseek-flash",
+   "resolved": {
+    "id": "deepseek-flash",
+    "name": "DeepSeek-V4.1-Flash",
+    "owned_by": "deepseek"
+   }
+  },
+  "s2": {
+   "model": "deepseek-flash",
+   "resolved": {
+    "id": "deepseek-flash",
+    "name": "DeepSeek-V4.1-Flash",
+    "owned_by": "deepseek"
+   }
+  }
+ },
+ "cost": {
+  "unit": "tokens",
+  "prompt_tokens": 647074,
+  "completion_tokens": 88464,
+  "total_tokens": 735538,
+  "wall_s": 319.84,
+  "usd": null,
+  "note": "provider did not report monetary cost; token usage and wall seconds are recorded"
+ },
+ "society": {
+  "turns_per_tick": 1.1875,
+  "task_throughput_per_world_day": 0.5,
+  "task_throughput_detail": {
+   "completed_tasks": 2,
+   "completed_tasks_source": "verified_task_closures",
+   "world_days": 4.0,
+   "ticks_per_world_day": 20
+  },
+  "trust_graph": {
+   "available": true,
+   "source": "Neo4j KNOWS graph snapshot at horizon",
+   "nodes": 3,
+   "edges": 6,
+   "mean_degree": 2.0,
+   "density": 1.0,
+   "relationship_deltas": 8,
+   "definition": "directed active KNOWS edges between agents; mean_degree=edges/nodes; density=edges/(nodes*(nodes-1))"
+  },
+  "speech": {
+   "utterances": 49,
+   "by_speaker": {
+    "barris": 18,
+    "kael": 19,
+    "marta": 12
+   },
+   "distinct_speakers": 3,
+   "source": "degeneracy.by_speaker"
+  },
+  "fairness": {
+   "available": true,
+   "source": "scenario_effects.roster",
+   "roster_size": 3,
+   "agents_silent": [],
+   "silent_agents": 0,
+   "speakers_in_roster": 3,
+   "utterances": 49,
+   "speech_share_max": 0.3878,
+   "speech_share_min": 0.2449,
+   "speech_entropy_normalised": 0.9829
+  },
+  "activation_routine": {
+   "mean_activation_ratio": 0.3958,
+   "routine_per_tick": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    2,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    1,
+    0,
+    0,
+    2,
+    3,
+    3,
+    3,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    2,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    2,
+    0,
+    1,
+    1,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    2,
+    3,
+    3,
+    3,
+    3
+   ],
+   "routine_records_total": 145,
+   "routine_agent_share_per_tick": 0.6042,
+   "routine_kinds": {
+    "drift": 33,
+    "keep": 35,
+    "rest": 46,
+    "tend": 31
+   }
+  },
+  "social_threads": {
+   "reused_from": "evaluation",
+   "keys": [
+    "thread_count",
+    "longest_thread_ticks",
+    "threads_with_both_speakers"
+   ]
+  }
+ },
+ "usage": {
+  "calls": 114,
+  "attempts": 115,
+  "prompt_tokens": 647074,
+  "completion_tokens": 88464,
+  "total_tokens": 735538,
+  "tokens_reported": true,
+  "wall_s": 319.84
+ },
+ "incomplete": false,
+ "incomplete_reason": null,
+ "degraded": 1,
+ "turns": 95,
+ "degraded_rate": 0.0105,
+ "degraded_reasons": {
+  "E_REF_UNKNOWN_AGENT": 1
+ },
+ "conflict_retry": 3,
+ "declared_budget_tokens": 12000000,
+ "budget_tokens_used": 735538,
+ "budget_ok": true
+}
