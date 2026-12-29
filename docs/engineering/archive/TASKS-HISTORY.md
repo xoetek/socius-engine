@@ -20342,3 +20342,50 @@ deleted; `.worktrees/chore-d98` (branch `chore/d98`) created; **cleanup-D98 open
 
 ---
 
+---
+
+## cleanup-D98 acceptance and merge record (architect, cleanup Round cleanup-D98-R1 PASS)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round cleanup-D98-R1 (`Gate: cleanup-D98`), audited
+commit `26e193258b27a5e5807f448f7c3feebe1c6a6aae`, branch tip
+`87d59aeda784ab1b0e230f7de895fced72366cfd` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/register/archive only).
+
+**Cleanup scope.** Docs/register/archive-only (`CLEANUP_ANSWERS.md`, `TECH_DEBT.md`,
+`archive/TECH_DEBT-HISTORY.md`; ±~90 lines): **TD-311** (tautological self-comparison assertion
+in the D98 mortality test), **TD-312** (C17/C18 Cypher source-text assertions → behavioural),
+**TD-313** (death-summary default string duplicated between `tick_deaths.DEATH_SUMMARY` and
+`Writer._death_params`), **TD-314** (defensive dead-status skip inside `_character_tick` already
+covered by `_living_agents()`) registered as `candidate`; shifted refs refreshed; cleanup-D97
+review block moved verbatim into the archive. No `src/`, tests, benchmarks, examples, world,
+scenarios, migration or contract change. **One `Verdict:` line** — the cleanup-D97 loop-parse
+lesson held.
+
+**Checks (auditor round).** `make audit` 0 fail, 0 warn, 12 info; docs-only diff reproduces;
+scope `check-role-scope.sh cleaner main` OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my83fw93-3a31` (`--gate cleanup-D98`),
+`--by human`, note: owner standing delegation 2026-12-27; `merge-gate.sh
+--require-human-approval chore/d98` → `OK`, rc=0.
+
+**Merge record (no post-merge audit).** Merge commit
+`bbe85b7af6a19eccc81cfe567853c03e0ddec72f` (`--no-ff` of `chore/d98` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d98^{tree}
+# baf1bfbabe8e55c4eddba925df480496b1afba0a == baf1bfbabe8e55c4eddba925df480496b1afba0a (identical)
+$ git diff --name-status 26e1932..87d59ae
+M	docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `c3707f4..bbe85b7`.
+
+**Post-merge.** `.worktrees/chore-d98` removed; branch `chore/d98` deleted; cleanup-D98 merged —
+**the Living world roadmap continues: fresh read-only `/survey-src`, architect V3 base pre-run
+(prompt-moving gate), then D99 (romance: attraction, courtship, partnership) promoted.** Board:
+143 closed gates.
+
+---
+
