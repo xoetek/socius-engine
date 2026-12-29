@@ -1,4 +1,4 @@
-"""SSoT invariants (INV-01..INV-17) and their consistency-check names (C1..C16).
+"""SSoT invariants (INV-01..INV-19) and their consistency-check names (C1..C18).
 
 Each invariant is asserted either in the writer transaction, in the retrieval predicate, or by a
 ``graph/cypher/checks`` query run after every turn in debug mode and always in acceptance tests
@@ -140,9 +140,25 @@ INVARIANTS: tuple[Invariant, ...] = (
         "every Agent carries both props with birth_tick <= world tick and a valid gender",
         "C16",
     ),
+    Invariant(
+        "INV-18",
+        "Agent death state: every dead Agent has died_tick within [birth_tick, world tick] and no "
+        "open LOCATED_IN or journey props; every alive Agent has died_tick NULL",
+        "D98-D4: T28_death sets status='dead' and died_tick, closes LOCATED_IN and clears the "
+        "five journey props in one transaction; C17 checks the committed death state (D98-D7)",
+        "C17",
+    ),
+    Invariant(
+        "INV-19",
+        "No open (open/in_progress/blocked) task has an open ASSIGNED_TO edge to a dead Agent",
+        "D98-D4: T28_death closes the dead agent's open ASSIGNED_TO edges and reassigns the task "
+        "to a co-located living adult or marks it failed in the same transaction; C18 checks "
+        "the committed state (D98-D7)",
+        "C18",
+    ),
 )
 
 CHECK_BY_INVARIANT: dict[str, str] = {inv.code: inv.check for inv in INVARIANTS if inv.check}
 
 # Consistency check names, in canonical order (A §1.4).
-CHECKS: tuple[str, ...] = tuple(f"C{i}" for i in range(1, 17))
+CHECKS: tuple[str, ...] = tuple(f"C{i}" for i in range(1, 19))

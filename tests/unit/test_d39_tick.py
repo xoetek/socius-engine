@@ -284,7 +284,7 @@ async def test_character_update_commits_for_all_agents_with_c2_params_and_gateke
     assert engine.character_errors == []
     # Both ACTIVE and ASLEEP agents are updated, in sorted key order.
     assert [c.decision.agent_id for c in gatekeeper.calls] == ["barris", "kael", "marta"]
-    assert repo.agent_core_reads == ["barris", "kael", "marta"]
+    assert repo.agent_core_reads == ["barris", "kael", "marta", "barris", "kael", "marta"]
 
     initial = _initial_agents()
     expected_params = {

@@ -47,6 +47,8 @@ WriteActionKind = Literal[
     "reflect",
     "character_tick",
     "ambient_beat",
+    # D98-D1: engine-driven old-age death write (T28_death).
+    "death",
 ]
 
 

@@ -2,8 +2,9 @@
 
 The tick loop stays in the ``TickEngine`` facade; cohesive phase groups live in mixins:
 ``tick_lifecycle`` (reset/conflict/S2 barrier), ``tick_player`` (participant turns),
-``tick_ingress`` (adapter calls/recorded ingress), ``tick_arrivals`` (journey arrivals),
-``tick_world`` (ambient/character/planner) and ``tick_turns`` (S1 turns/stimuli/signals).
+``tick_ingress`` (adapter calls/recorded ingress), ``tick_deaths`` (old-age deaths),
+``tick_arrivals`` (journey arrivals), ``tick_world`` (ambient/character/planner) and
+``tick_turns`` (S1 turns/stimuli/signals).
 """
 
 from __future__ import annotations
@@ -58,6 +59,8 @@ from .tick_constants import (
     AMBIENT_TURN_NAMESPACE,
     CHARACTER_LEASE_OWNER,
     CHARACTER_TURN_NAMESPACE,
+    DEATH_LEASE_OWNER,
+    DEATH_TURN_NAMESPACE,
     EXTERNAL_EVENT_EPOCH,
     MOVE_LEASE_OWNER,
     MOVE_TURN_NAMESPACE,
@@ -65,6 +68,7 @@ from .tick_constants import (
     PLANNER_LEASE_OWNER,
     PLANNER_TURN_NAMESPACE,
 )
+from .tick_deaths import TickDeathMixin
 from .tick_helpers import (
     _adapter_failure,
     _coerce_ambient_beat_list,
@@ -85,6 +89,8 @@ __all__ = [
     "AMBIENT_TURN_NAMESPACE",
     "CHARACTER_LEASE_OWNER",
     "CHARACTER_TURN_NAMESPACE",
+    "DEATH_LEASE_OWNER",
+    "DEATH_TURN_NAMESPACE",
     "EXTERNAL_EVENT_EPOCH",
     "MOVE_LEASE_OWNER",
     "MOVE_TURN_NAMESPACE",
@@ -111,6 +117,7 @@ class TickEngine(
     TickLifecycleMixin,
     TickPlayerMixin,
     TickIngressMixin,
+    TickDeathMixin,
     TickArrivalMixin,
     TickTurnMixin,
     TickWorldMixin,
@@ -200,6 +207,9 @@ class TickEngine(
         self.stimulus_errors: list[str] = []
         self.ambient_errors: list[str] = []
         self.arrival_errors: list[str] = []
+        self.death_errors: list[str] = []
+        # D98-D5: dead agents discovered by the death pass / status reads (never in ``agents``).
+        self._dead_agents: set[str] = set()
         # D62-D2: guard-keyed commit-conflict counts for the current tick (reset per run_tick).
         self._tick_conflicts: dict[str, int] = {}
         # D55 session bundle state: per-tick decisions/degraded reports + cached fixture refs.
@@ -328,6 +338,10 @@ class TickEngine(
                 if delta > 0:
                     self._tick_conflicts[guard] = self._tick_conflicts.get(guard, 0) + delta
 
+        # D98-D4: deterministic old-age death pass runs in the arrival-pass slot before OBSERVE
+        # and before arrivals, so a dead traveller never arrives and the same tick sees the death.
+        await self._death_pass(tick_id)
+        living = self._living_agents()
         # D49-K4: deterministic arrival pass after the S2 barrier and before OBSERVE. Arriving
         # agents get their LOCATED_IN before activation, so they can act at their arrival tick.
         await self._arrival_pass(tick_id)
@@ -405,17 +419,16 @@ class TickEngine(
         # ACTIVATE (deterministic, no LLM)
         signals = await self._signals(tick_id)
         if signals is None:
-            plan = self.scheduler.fail_closed_plan(self.agents, self._states)
+            plan = self.scheduler.fail_closed_plan(living, self._states)
         else:
-            plan = self.scheduler.activate(
-                self.agents, self._states, events, tick_id, signals=signals
-            )
+            plan = self.scheduler.activate(living, self._states, events, tick_id, signals=signals)
         forced_active: set[str] = set(talk_targets)
         forced_active.update(action_by_agent)
         forced_active = {
             agent
             for agent in forced_active
-            if not (signals is not None and getattr(signals.get(agent), "in_transit", False))
+            if agent not in self._dead_agents
+            and not (signals is not None and getattr(signals.get(agent), "in_transit", False))
         }
         if forced_active and signals is not None:
             plan = self._augment_plan_with_forced(plan, forced_active)
@@ -746,14 +759,15 @@ class TickEngine(
         )
         # System 2 (narrator): scheduled, never awaited — the tick wall clock must not depend on it.
         synthesizer = self.synthesizer
-        if system2_active and self.agents and synthesizer is not None:
+        if system2_active and living and synthesizer is not None:
             try:
                 # D91-D2: rotate over located agents only (in-transit agents are skipped; a
                 # signal read failure falls back to the sorted full agent list).
+                # D98-D5: dead agents are excluded from the S2 pool and located rotation.
                 synthesizer.maybe_spawn(  # type: ignore[attr-defined]
                     tick_id,
-                    agents=self.agents,
-                    located=_s2_located_agents(self.agents, signals),
+                    agents=living,
+                    located=_s2_located_agents(living, signals),
                 )
                 self.system2_calls = int(getattr(synthesizer, "calls", 0))
                 self.system2_skipped = int(getattr(synthesizer, "skipped", 0)) + int(

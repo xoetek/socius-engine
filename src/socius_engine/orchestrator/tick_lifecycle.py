@@ -15,6 +15,10 @@ class TickLifecycleMixin(_TickEngineBase):
         if exc.guard:
             self._tick_conflicts[exc.guard] = self._tick_conflicts.get(exc.guard, 0) + 1
 
+    def _living_agents(self) -> list[str]:
+        """D98-D5: static roster minus agents known to have died (never mutates ``agents``)."""
+        return [agent for agent in self.agents if agent not in self._dead_agents]
+
     def _system2_runs_on_tick(self, tick_id: int) -> bool:
         """D55: interactive defaults S2 off the tick barrier; optional every-N throttle."""
         if not self.interactive:
@@ -33,6 +37,8 @@ class TickLifecycleMixin(_TickEngineBase):
         self.stimulus_errors.clear()
         self.ambient_errors.clear()
         self.arrival_errors.clear()
+        self.death_errors.clear()
+        self._dead_agents.clear()
         self._tick_conflicts = {}
         self.system2_calls = 0
         self.system2_committed = 0

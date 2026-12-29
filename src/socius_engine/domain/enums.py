@@ -121,6 +121,8 @@ class EventKind(_StrEnum):
     OBSERVATION = "observation"
     TASK_UPDATE = "task_update"
     REFLECTION = "reflection"
+    # D98-D1: old-age death Event (the only death cause in this gate).
+    DEATH = "death"
 
 
 class DispatchState(_StrEnum):

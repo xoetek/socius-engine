@@ -58,6 +58,8 @@ if TYPE_CHECKING:
         stimulus_errors: list[str]
         ambient_errors: list[str]
         arrival_errors: list[str]
+        death_errors: list[str]
+        _dead_agents: set[str]
         _tick_conflicts: dict[str, int]
         tick_decisions: dict[int, dict[str, AgentDecision]]
         tick_degraded_reports: dict[int, dict[str, AgentTurnReport]]
@@ -70,6 +72,8 @@ if TYPE_CHECKING:
         def _note_conflict(self, exc: TurnRejected) -> None: ...
 
         def _system2_runs_on_tick(self, tick_id: int) -> bool: ...
+
+        def _living_agents(self) -> list[str]: ...
 
         async def _adapter_call(
             self,

@@ -94,6 +94,8 @@ class Agent(EntityBase):
     traits: tuple[str, ...] = Field(default_factory=tuple, max_length=6)
     gender: Gender
     birth_tick: int
+    # D98-D1: tick at which the agent died (only set together with status='dead').
+    died_tick: int | None = None
     goal_summary: str | None = Field(None, max_length=160)
     cognitive_state: CognitiveState = CognitiveState.ACTIVE
     next_think_tick: int = Field(0, ge=0)
@@ -103,6 +105,15 @@ class Agent(EntityBase):
     def _birth_tick(cls, value: object) -> object:
         if isinstance(value, bool) or not isinstance(value, int):
             raise ValueError("birth_tick must be an int")
+        return value
+
+    @field_validator("died_tick", mode="before")
+    @classmethod
+    def _died_tick(cls, value: object) -> object:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("died_tick must be an int or None")
         return value
 
 

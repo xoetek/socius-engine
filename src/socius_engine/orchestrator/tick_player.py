@@ -37,6 +37,7 @@ __all__ = ["TickPlayerMixin"]
 class TickPlayerMixin(_TickEngineBase):
     def _augment_plan_with_forced(self, plan: Any, forced: set[str]) -> Any:
         """D59-D6: wake human-input targets/possessed agents at this tick (except in transit)."""
+        forced = {agent for agent in forced if agent not in self._dead_agents}
         active_new = list(plan.active)
         for agent_key in sorted(forced):
             if agent_key not in active_new:
@@ -230,7 +231,7 @@ class TickPlayerMixin(_TickEngineBase):
                     event_key=event_key,
                 )
             )
-            if target_key in self.agents:
+            if target_key in self.agents and target_key not in self._dead_agents:
                 targets.add(target_key)
         return commands, outcomes, targets
 
