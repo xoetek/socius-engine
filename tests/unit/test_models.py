@@ -18,7 +18,7 @@ from socius_engine.domain import (
 
 
 def test_agent_defaults():
-    a = Agent(key="kael", name="Kael")
+    a = Agent(key="kael", name="Kael", gender="female", birth_tick=0)
     assert a.label == "Agent"
     assert a.status == "alive"
     assert a.cognitive_state == "ACTIVE"
@@ -28,7 +28,7 @@ def test_agent_defaults():
 
 def test_agent_key_validated():
     with pytest.raises(ValidationError):
-        Agent(key="Kael", name="Kael")
+        Agent(key="Kael", name="Kael", gender="female", birth_tick=0)
 
 
 def test_fact_requires_xor_object():

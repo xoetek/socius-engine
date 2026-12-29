@@ -1,283 +1,358 @@
 # AUDIT_ANSWERS
 
-Gate: D96-a
-Round: D96-a-R1
+Gate: D97
+Round: D97-R2
 Status: READY_FOR_AUDIT
 
-Implementer handoff for **D96-a** (demo clock theme: day/night + seasons + holidays —
-Living world roadmap #1a, `examples/`-only), worktree `.worktrees/d96a-demo-clock-theme`, branch
-`feature/d96a-demo-clock-theme`, contract root `main` (`Gate: D96-a`,
-`Worktree: .worktrees/d96a-demo-clock-theme`, `Branch: feature/d96a-demo-clock-theme`,
-`Lifecycle: implementing`, `ImplementerWrite: —`), base `5a5f0dc` (D96-a promotion +
-fresh pre-D96-a survey; cleanup-D96 merged `4c5a16c`).
+Implementer handoff for **D97** (age, gender, life stages — Living world roadmap #2), worktree
+`.worktrees/d97-age-gender-stages`, branch `feature/d97-age-gender-stages`, contract root `main`
+(`Gate: D97`, `Worktree: .worktrees/d97-age-gender-stages`, `Branch:
+feature/d97-age-gender-stages`, `Lifecycle: implementing`, `ImplementerWrite: benchmarks/results,
+world/demo_v1.json`), baseline `19e4a8b`; `main` at handoff is `0ed08d7` (D97 promotion + D97-D1
+header correction + corrected D97-D10 base pre-run). `git merge main` from the worktree returned
+`Already up to date.` before the final gates; `git rev-list --left-right --count main...HEAD` is
+`0 5` at the pre-evidence tip `5a34143`.
+
+**Handoff history.** The earlier D97-R1 handoff was blocked because `world/demo_v1.json` was not
+in the gate's `ImplementerWrite:` header; the architect corrected the header on `main` at
+`0ed08d7` (D97-D1 correction; the contract already required the fixture edit). This round applies
+the three-line fixture patch (`f47806b`), runs the post arm and mock re-stamp (`5a34143`), re-runs
+all gates on the corrected tree, and hands off for audit. No code or test was weakened to work
+around the earlier block.
 
 **Subagents used.** Dispatched with `agentScope="both"`, `confirmProjectAgents=false` (trusted
 repo); no built-in `worker` or `tester` was used.
-- `impl-docs` — updated only `docs/guides/RUN_GUIDE.md` §12 (health field table, new
-  "Clock theme (D96-a)" subsection, bridge JSON contract, known-limits bullet).
-- The lead implementer wrote `examples/bridge/server.py`, both `examples/**/index.html` views,
-  `tests/unit/test_d96a_demo_clock_theme.py`, the pinned key-set updates in
-  `tests/unit/test_d87_demo_bridge.py` / `tests/unit/test_d88_playback.py`, and this evidence.
+- `impl-graph` — domain enum/model/seed/C16/invariants/consistency, `age_days` negative-birth
+  support, pure circadian character rule, `DAY_HEADER_TEMPLATE`.
+- `impl-orchestrator` — `ContextBuilder` clock-aware header / `AGENT` line, `tick_world` night
+  flag, clock plumbing in `api/engine.py` and `cli/commands/run.py`; lead added the two clock
+  attributes to `orchestrator/tick_base.py` for mypy strict.
+- `impl-simulation` — worldgen third stream + regenerated `scenarios/scale-20.json`; the fixture
+  patch was applied by the lead after the D97-D1 header correction.
+- The lead implementer wrote the D97 tests, updated affected pins/fixtures, copied the base-arm
+  artefacts, ran the post arm + manifest pair + mock re-stamp, re-ran gates, and wrote this
+  evidence.
 
-**Files changed** (scope proof: only `examples/**`, `tests/unit/**`,
-`docs/guides/RUN_GUIDE.md`, `docs/engineering/AUDIT_ANSWERS.md`; no `src/**`, `benchmarks/**`,
-`world/**`, `scenarios/**`, `migrations/**`, `automation/**`, `.pi/**`, `tools/**`, `Makefile`,
-`README.md`/`TASKS.md`/`BACKLOG.md`/`TECH_DEBT.md`, thesis/DOCX, dependencies):
-- `examples/bridge/server.py` (+144/−0)
-- `examples/town2d/index.html` (+375/−2)
-- `examples/society/index.html` (+307/−1)
-- `tests/unit/test_d96a_demo_clock_theme.py` (new, 13 tests)
-- `tests/unit/test_d87_demo_bridge.py` (+43/−1) — pinned payload key sets only
-- `tests/unit/test_d88_playback.py` (+41/−2) — pinned payload key sets only
-- `docs/guides/RUN_GUIDE.md` (+78/−9) — §12 only
-- `docs/engineering/AUDIT_ANSWERS.md` — this handoff
+**Files changed** (`git diff --name-status main...HEAD` at `5a34143`; scope proof: only declared
+paths, all under `src/socius_engine/**`, `tests/**`, `scenarios/scale-20.json`,
+`world/demo_v1.json`, `benchmarks/results/**`, plus this `AUDIT_ANSWERS.md`):
+- `src/socius_engine/domain/{enums,__init__,ontology,models,day_clock,character,prompts_pl,invariants}.py`
+- `src/socius_engine/graph/seed.py`, new `src/socius_engine/graph/cypher/checks/C16_agent_lifecycle.cypher`
+- `src/socius_engine/orchestrator/{context_builder,tick_world,tick_base,consistency}.py`
+- `src/socius_engine/api/engine.py`, `src/socius_engine/cli/commands/run.py`,
+  `src/socius_engine/simulation/worldgen.py`
+- `scenarios/scale-20.json` (regenerated), `world/demo_v1.json` (3 agents gain `gender`/`birth_tick`)
+- `tests/unit/test_d97_age_gender_lifecycle.py` (new, 16 unit tests),
+  `tests/integration/test_d97_age_gender.py` (new, 2 integration tests)
+- updated test pins/fixtures: `tests/unit/test_{models,context_builder,d37_graph_units,d39_tick,d45_tick,d57_clock_granularity,d59_participant,d74_question_followthrough,d79_s2_contract,d96_calendar,queries}.py`,
+  `tests/integration/test_{consistency_check,d39_character,d45_needs_tick}.py`,
+  `tests/fixtures/d64/golden_trace_demo.json`
+- `benchmarks/results/{summary.csv,summary.json,ablations/summary.csv,ablations/summary.json}`
+  (mock re-stamp), `benchmarks/results/external/ab-armB-d97-base/{base-manifest.json,summary.json,trace.jsonl}`,
+  `benchmarks/results/external/ab-d97-manifests/{base.json,new.json,eligibility.json}`,
+  `benchmarks/results/external/d97-pair/base/{summary.json,trace.jsonl}`,
+  `benchmarks/results/external/d97-pair/post/{summary.json,trace.jsonl}`
+- `docs/engineering/AUDIT_ANSWERS.md` (this handoff)
 
-**Main sync / handoff state.** `main` is `5a5f0dc`; `git -C .worktrees/d96a-demo-clock-theme merge
-main` returned `Already up to date.` before the final test run. No `TASKS.md`, `BACKLOG.md`,
-`AUDIT_REPORT.md`, `TECH_DEBT.md`, `README.md`, benchmark artefact, world fixture or DOCX was
-edited. Manifest neutral: `git diff --name-only main -- src world scenarios
-tools/prompt_manifest.py benchmarks/results` is empty; mock manifest run sha256
-`3212af53a889d43d6e70c331c6d53ccb95ac509f75734d244b892ddd7b236430` (rc=0); no provider pair, no
-mock re-stamp.
+No `examples/**`, `migrations/**`, `automation/**`, `.pi/**`, `tools/**`, `Makefile`, `README.md`,
+`TASKS.md`, `BACKLOG.md`, `AUDIT_REPORT.md`, `TECH_DEBT.md`, thesis/DOCX or dependency change.
+`bash automation/workflow/check-role-scope.sh implementer main` →
+`check-role-scope: OK (implementer, base=main)` rc=0.
 
-**Feature firing in the recorded sample.** No provider/benchmark sample for this gate
-(`examples/`-only, manifest neutral). Firing evidence is the test sample: bridge clock forwarding
-5/5 tests, client theme/scrub node-harness 8/8 tests, all 13 new tests fail on the pre-gate
-baseline (see A6), and all existing demo suites stay green (61 passed, 1 named skip).
+**Feature firing in the recorded sample.** Post arm `B_D97` (80 ticks, seed 42, `deepseek-flash`,
+`dirty=false`): seeded lifecycle props applied to **3/3 agents** (2 male / 1 female; 2 adult /
+1 elder / 0 children at tick 0 and unchanged at tick 80); the mandatory day header and the
+`AGENT` line render on **95/95 turns** (all 3 agents carry the props, so every `AGENT` line has
+`plec`/`wiek`/`etap`; deterministic rendering is proved by the unit tests); the night circadian
+energy rule applies on **28/80 night ticks** in both arms (`is_night` true at hours 0–4 and 21–22;
+post has 29/95 turns on night ticks). Deterministic mechanism counts: 21/21 new tests fail on the
+pre-gate baseline and 21/21 pass on this tree.
 
 ---
 
-## A1 — bridge clock evidence
+## A1 — model / storage evidence (D97-D2)
 
-**Claim (D96a-D2).** The bridge resolves one `ClockConfig` per session, wires it into
-`TraceView`, and forwards the eight D96 clock values (`day`, `year`, `day_of_year`, `season`,
-`holiday`, `phase`, `hour_of_day`, `is_night`) on `health()`, every `_feed_row`, `world(tick)` and
-`society(tick)`.
+**Claim.** `Gender` is a closed `female`/`male` enum; both `AgentSeed` and `Agent` require
+`gender` and `birth_tick`; `_agent_row` and the `Agent` MERGE template persist both node props.
 
-- Config resolution: `examples/bridge/server.py:113-120` (`_clock_config_from_settings`, from
-  `settings.ticks_per_day/days_per_year/night_start_hour/night_end_hour`), set in
-  `DemoBridge.__init__` at `examples/bridge/server.py:1184-1189` (also passed to `TraceView` at
-  `:1187-1189`, so `world_state()` stops defaulting).
-- Live authority: `examples/bridge/server.py:1218-1232` (`attach_engine`: reads
-  `engine.clock_config` at `:1223`, rebuilds `TraceView(..., clock_config=engine_clock)` and
-  updates `self._clock_config`); `clock_config` property `:1298-1301`; `ticks_per_day` unchanged
-  `:1292-1296`.
-- Per-tick source rule: `examples/bridge/server.py:1312-1328` (`_clock_for_tick`): `tick < 0` →
-  zero clock; a row carrying all eight keys and a consistent `day == tick // ticks_per_day + 1`
-  (`_report_carries_clock`, `:137-151`) wins; otherwise `clock_for(tick, self._clock_config)`
-  (`_clock_payload`, `:123-134`). `EMPTY_CLOCK` at `:99-110`.
-- Forwarded clock fields: `CLOCK_FIELDS` `:89-98`; `_feed_row` `:1415-1442` (`**` at `:1437`);
-  `health()` `:1369-1397` (`world_day` kept as compatibility alias of `day` at `:1382`, `**clock`
-  at `:1384`); `world()` `:1451-1481` (`:1463`, `:1477`); `society()` `:1483-1553` (`:1551`).
+- `Gender` closed enum: `src/socius_engine/domain/enums.py:79-81` (exported from
+  `src/socius_engine/domain/__init__.py:78,274`).
+- `AgentSeed.gender` / `AgentSeed.birth_tick`: `src/socius_engine/domain/ontology.py:129-130`
+  (`extra="forbid"` at `:120`), bool/non-int `birth_tick` rejected at `:137-142`.
+- `Agent.gender` / `Agent.birth_tick`: `src/socius_engine/domain/models.py:95-96`, bool/non-int
+  rejected at `:101-106`.
+- `_agent_row` writes `"gender": a.gender.value`, `"birth_tick": a.birth_tick`:
+  `src/socius_engine/graph/seed.py:65-66`; `Agent` MERGE SET adds `n.gender = row.gender,
+  n.birth_tick = row.birth_tick`: `src/socius_engine/graph/seed.py:191`.
 
-**Tests / commands / output.**
+**Tests / command / output.**
 
 ```
-.venv/bin/python -m pytest tests/unit/test_d96a_demo_clock_theme.py -o addopts="" -q -p no:cacheprovider
-13 passed in 3.48s
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY .venv/bin/python -m pytest \
+  tests/unit/test_d97_age_gender_lifecycle.py tests/integration/test_d97_age_gender.py \
+  -q -o addopts="" -p no:cacheprovider
+21 passed
 ```
 
-- `test_bridge_replay_forwards_clock_on_feed_health_world_society` (`:214`) — custom calendar
-  (`ticks_per_day=4, days_per_year=8`, night 21..5) over ticks 0/7/8/23/24/31; asserts every feed
-  row, `feed?tick=8`, `health`, `world?tick=N`, `society?tick=N` and latest `world`/`society`
-  equal `clock_for(tick, config)`; crosses the season boundary (tick 7 `wiosna` day 2 → tick 8
-  `lato` day 3), the holiday boundary (tick 23 `holiday=None` → tick 24 `boze_narodzenie`,
-  `zima`), night flag (tick 0 hour 0 night / tick 7 hour 18 day) and `world_day == day == 8`.
-- `test_bridge_live_uses_engine_clock_config_as_the_clock_authority` (`:284`) — `attach_engine`
-  with `engine.clock_config = ClockConfig(4, 12, 22, 4)` (differs from settings) makes the engine
-  config the authority for health/feed/world/society.
-- `test_bridge_engine_derived_row_clock_wins_over_session_config` (`:327`) — a D96+ row recorded
-  under `ClockConfig(20, 8, 5, 7)` at tick 140 forwards its own engine-derived `zima` /
-  `boze_narodzenie` / `is_night=False` even though the replay settings derive `lato` / `None` /
-  `True`.
-- `test_bridge_legacy_and_stale_default_rows_fall_back_to_clock_for` (`:372`) — a pre-D96 row
-  (clock keys stripped) and a stale default-only dump at tick 39 both derive `day=2`, `wiosna`,
-  `is_night=True` (with `world_day == 2`) via `clock_for`.
-- `test_bridge_empty_trace_reports_zero_clock_without_crashing` (`:403`) — empty trace
-  (`tick=-1`) reports the zero/empty clock and `world_day=0` on health/world/society without
-  raising.
+(the integration tests ran too — see command under A5 for the full integration suite result;
+the unit-only module selection is included in the `2338 passed, 1 skipped` `make test-fast` run
+below).
 
-**Disclosed choice (D96a-D2).** `world_day` was **kept** in `/api/health` as a compatibility
-alias of the forwarded `day` (0 when `tick < 0`) rather than dropped; documented at
-`docs/guides/RUN_GUIDE.md:283,303-306,495,525-533`. Extra guard disclosed: a row's own D96 clock
-is trusted only when `day` is consistent with its own tick/`ticks_per_day`, so a stale default
-dump (pre-D96 fixtures written from `model_dump` defaults) falls back to `clock_for` instead of
-forwarding `day=1` at tick 39 (`examples/bridge/server.py:137-151`).
+- `test_gender_enum_is_closed_female_male` (`tests/unit/test_d97_age_gender_lifecycle.py:76`) —
+  closed set, `Gender("other")` raises.
+- `test_agent_seed_requires_and_validates_gender_and_birth_tick` (`:86`) — accepts
+  `female`/`male` and negative/zero ints; rejects unknown gender, bools (`True`/`False`), `"0"`,
+  `1.5`, `None`, and missing fields.
+- `test_agent_model_validates_gender_and_birth_tick` (`:101`) — same on `Agent`.
+- `test_seed_row_and_agent_merge_template_carry_lifecycle_props` (`:111`) — `_agent_row` and the
+  `_NODE_TEMPLATES["Agent"]` text carry `gender`/`birth_tick`.
+- `test_seeded_agents_persist_gender_and_birth_tick` (`tests/integration/test_d97_age_gender.py:19`)
+  — real Neo4j: `kael male -16800`, `barris male -12400`, `marta female -23200`.
 
-## A2 — one source of truth (client reads the forwarded clock)
+---
 
-**Claim (D96a-D4).** Both views read the forwarded clock of the viewed tick; the client-side day
-re-derivation from `row.ticks_per_day` is gone.
+## A2 — worldgen third stream + fixtures (D97-D3, D97-D7)
 
-- Client clock readers: `examples/town2d/index.html:700-736` (`clockFromPayload`,
-  `clockForViewed` — row first, then matching `world.tick`, then live `health.tick` only when it
-  equals the viewed tick; never uses a payload for another tick) and
-  `examples/society/index.html:563-599` (same functions).
-- Display + theme application: `examples/town2d/index.html:3090-3100` and
-  `examples/society/index.html:2269-2279` (`var clock = clockForViewed(); applyTheme(clock);` then
-  `dayText += " (day " + clock.day + ")"` from the forwarded field; `#clockVal` pill from
-  `clockSummary`, `:758-770` / `:621-633`). Header `clock` pill: `examples/town2d/index.html:416`,
-  `examples/society/index.html:311`.
-- Diff proof that the `ticks_per_day` math is gone: both HTML files contain **0** occurrences of
-  `ticks_per_day` (`grep -c ticks_per_day` → `0` for each); the removed blocks were
-  `examples/town2d/index.html` old `:2744-2746` and `examples/society/index.html` old
-  `:1980-1982` (`if (row && row.ticks_per_day != null) dayText += " (day " + (Math.floor(viewed /
-  Math.max(1, row.ticks_per_day)) + 1) + ")"`).
+**Claim.** The two lifecycle fields draw from a third, distinct RNG stream; every pre-D97 field
+is byte-identical for the pinned seed; `scenarios/scale-20.json` is regenerated; `world/demo_v1.json`
+carries a deterministic adult/elder mix at tick 0.
 
-**Tests / commands / output.**
+- Third salt `_LIFECYCLE_STREAM_SALT = 0xD97`: `src/socius_engine/simulation/worldgen.py:27-29`;
+  stream created `lifecycle_rng = random.Random(seed ^ _LIFECYCLE_STREAM_SALT)` at `:315`;
+  life-stage draws (`gender`, `years`, `day_in_year`, `tick_in_day`, negative `birth_tick`) at
+  `:341-348`; fields added to the agent row at `:359-360`. The main `rng` and D56 `extra_rng`
+  draw sequences are untouched.
+- Adult/elder-only population: every 5th agent (`i % 5 == 4`) is 55–80 y (elder), the rest 18–54 y
+  (adult); no children (`worldgen.py:344`).
+- `scenarios/scale-20.json` regenerated; diff adds only `gender`/`birth_tick` after `traits` for
+  the 20 agents.
+- `world/demo_v1.json:4-6` carries the resolved tick-0 table:
 
-- `test_views_use_forwarded_clock_day_not_ticks_per_day_math` (`:834`) — row at tick 39 carries
-  `ticks_per_day: 20` but forwarded `day: 7` (the math would say 2); both views render
-  `tickVal == "39 (day 7)"` and `clockVal` = `day 7 · y3 · 22:00 · lato · night`; `state.theme`
-  reflects the forwarded clock.
-- `test_theme_function_is_static_pure_and_views_drop_ticks_per_day_math` (`:813`) — asserts
-  `"ticks_per_day" not in town` and `"ticks_per_day" not in society`.
-- `test_views_fall_back_to_forwarded_health_clock_before_first_row` (`:898`) — no feed row yet;
-  both views paint the forwarded live `health` clock (`zima` + `boze_narodzenie`).
+| agent | gender | birth_tick | age at tick 0 | age at tick 80 | stage |
+|---|---|---|---|---|---|
+| kael | male | -16800 | 840 d = 42 y | 844 d = 42 y | adult |
+| barris | male | -12400 | 620 d = 31 y | 624 d = 31 y | adult |
+| marta | female | -23200 | 1160 d = 58 y | 1164 d = 58 y | elder |
 
-## A3 — theme evidence
+Counts: **2 adults, 1 elder, 0 children; 2 male, 1 female** at both tick 0 and tick 80
+(80 ticks = 4 world days = 0.2 year, so no stage boundary is crossed).
 
-**Claim (D96a-D3).** Each view defines one pure `themeForClock(clock)` mapping the clock to a
-palette + flags, applied through `:root` CSS custom properties and canvas draw hooks:
-night overlay + lamps, four seasons, holiday decorations; same tick+clock paints the same
-result, no `Math.random`/`Date.now` in the theme.
+**Tests / command / output.**
 
-- Pure function: `examples/town2d/index.html:658-698`, `examples/society/index.html:521-561`.
-  Palette table `THEME_SEASONS` (`town2d:602-634`, `society:465-497`) with mapping:
+- `test_worldgen_third_stream_preserves_pre_d97_fields_and_adds_lifecycle`
+  (`tests/unit/test_d97_age_gender_lifecycle.py:124`) — generates `generate_fixture(20, seed=42,
+  cognitive_ratio=0.25, locations=4)` twice (equal), checks all agents have valid
+  `gender`/`birth_tick <= 0`, strips only the two new fields and hashes the canonical JSON to the
+  pinned pre-D97 hash `b0a555289c0e53d127cd9d62f0861f35862effd87678347142f291c71c78b291`, and
+  asserts the population has `adult` and `elder` but no `child`.
+- `test_scale_20_and_demo_fixture_lifecycle_table_at_tick_zero`
+  (`tests/unit/test_d97_age_gender_lifecycle.py:148`) — `scenarios/scale-20.json` equals the
+  generator bytes, scale-20 has ≥2 adults and ≥1 elder with 0 children, and the demo table equals
+  the exact table above.
+- Existing `tests/unit/test_d56_worldgen.py::test_scale_20_file_matches_generator_exactly`
+  (`:101-112`) stays green without edits (it compares generator output to the regenerated file);
+  the pinned RNG values `:182-205` stay identical and green.
 
-  | clock | theme output (key parts) |
-  |---|---|
-  | no clock / unknown season | `season="default"`, `decoration="none"`, `nightAlpha=0`, `lampIntensity=0`, `holidayDecoration=null`, sky `#0d1219` |
-  | `wiosna` | `decoration="blossom"`, glyph `#f4a7c3`, ground `rgba(72,158,104,0.22)` |
-  | `lato` | `decoration="sun"`, glyph `#ffe08a`, ground `rgba(230,184,76,0.20)` |
-  | `jesien` | `decoration="leaves"`, glyph `#e58b3c`, ground `rgba(201,112,46,0.22)` |
-  | `zima` | `decoration="snow"` (snow dots + bare trees), glyph `#eaf4ff`, ground `rgba(196,219,241,0.22)` |
-  | `is_night=true` | `nightAlpha` 0.46 deep night (`hour>=23 or <=4`) / 0.36 otherwise, `nightOverlay="rgba(4, 8, 20, <alpha>)"`, `lampIntensity` 1 / 0.75; day → both 0 |
-  | `holiday="boze_narodzenie"` | `holidayDecoration="tree_lights"`, `holidayTint="rgba(255, 199, 84, 0.12)"` (decorated tree + festive lights) |
-  | other holiday | `holidayDecoration="lights"`, `holidayTint="rgba(255, 199, 84, 0.10)"` |
+---
 
-- CSS custom properties on `:root`: `examples/town2d/index.html:738-753`,
-  `examples/society/index.html:601-616` set `--sky`, `--ground`, `--panel-tint`, `--holiday-tint`,
-  `--night-overlay`, `--season-accent`; consumed by body/header/aside (`town2d:24,37-42,186-193`)
-  and body/header/`.card` (`society:21,29-36,118-123`).
-- Exact draw hooks (town2d): `drawSeasonLayer` `examples/town2d/index.html:2318-2389` (ground
-  tint, snow/bare trees, blossoms, leaves, sun), `drawHolidayLayer` `:2391-2437` (centre tree with
-  lights + frame light dots), `drawNightOverlay` `:2439-2445`, called from the `draw()` loop at
-  `:2765-2766,2770,2808` (overlay pass at the end of the loop, below the bubble lane); lamp glyphs
-  in `drawRooms` `:2447-2498` (lamp at `:2481-2497`, title width shortened by 14 px when lit)
-  and night halo around agents in `drawAgents` `:2500-2545` (halo at `:2533-2540`).
-- Exact draw hooks (society): `drawThemeBackdrop` `examples/society/index.html:1624-1723`
-  (sky/ground, season decoration, night overlay, festive lights + tree) called at
-  `drawTrustGraph` `:1725-1741`; night lamp halo behind nodes `:1859-1867`.
+## A3 — prompt rendering (D97-D4, D97-D5)
 
-**Tests / commands / output.**
+**Claim.** The day header gains derived `godzina` and `noc`; the `AGENT` line gains
+`plec`/`wiek`/`etap` appended only when the props are present; age/stage are derived at render
+time, never stored; a missing/future `birth_tick` clamps to age 0; an agent without props keeps
+the pre-D97 line byte-identically.
 
-- `test_theme_mapping_table_is_deterministic_day_night_seasons_holidays` (`:711`) — both views via
-  the node harness: repeated calls (and calls on cloned/mutated clocks) are byte-identical
-  (`deterministic: true`, `stableAfterMutation: true`), every season/decoration/palette branch,
-  day vs night overlay/lamp values, holiday `tree_lights`/`lights`/tint, default `none` theme.
-- `test_theme_function_is_static_pure_and_views_drop_ticks_per_day_math` (`:813`) — the
-  `themeForClock` body (up to `clockFromPayload`) contains no `Math.random(` and no `Date.now(` in
-  either HTML file; no `Math.random(` anywhere in either file.
-- `test_town2d_draw_applies_night_overlay_lamps_season_and_holiday_without_text_spam` (`:960`) —
-  day `lato` run emits the sun glyph `#ffe08a`, no overlay colour and no lamp core; night `zima` +
-  `boze_narodzenie` run emits `theme.nightOverlay`, lamp core `#fff3c4`, snow glyph `#eaf4ff`,
-  holiday tree `#2f7d4f` and festive light colours; `fillText` lists of the day and night runs at
-  the same tick are identical (decorations/overlay add no canvas text).
-- `test_society_draw_applies_night_overlay_lamps_season_and_holiday_without_text_spam` (`:1013`)
-  — same assertions on the society trust-graph canvas (day `wiosna` blossom `#f4a7c3`; night
-  `zima`+holiday overlay/`#ffd166` lamps/`#eaf4ff` snow/`#2f7d4f` tree; identical `fillText`).
-- `test_views_render_default_theme_without_clock_data_and_do_not_crash` (`:925`) — legacy payloads
-  without any clock keys paint `season="default"`, `nightAlpha=0`, `decoration="none"`,
-  `clockVal="–"`, `tickVal="5"`, and `draw()` / `redraw()` raise nothing (`errors == []`).
+- `DAY_HEADER_TEMPLATE = "DZIEN %(day)s | faza=%(phase)s | godzina=%(hour)s | noc=%(night)s"`:
+  `src/socius_engine/domain/prompts_pl.py:199`.
+- Header rendered from derived helpers `hour_of_day` / `is_night`:
+  `src/socius_engine/orchestrator/context_builder.py:261-276`; `noc` is `tak`/`nie` from the
+  configured night window (`:267-274`).
+- `ContextBuilder` validates and carries `days_per_year`, `night_start_hour`, `night_end_hour`
+  (`context_builder.py:175-188`, properties `:197-209`); `create_engine` passes the resolved
+  calendar/night window (`src/socius_engine/api/engine.py:1612-1618,1629-1635`) and `socius run`
+  does the same (`src/socius_engine/cli/commands/run.py:197-203,213-219`).
+- `_agent_line` appends `plec=` then derives `wiek=<years>l` and `etap=` from
+  `age_days`/`life_stage_for` only when `gender`/`birth_tick` are present:
+  `context_builder.py:859-878`; `ValueError` (future/malformed `birth_tick`) clamps to 0 days
+  (`:870-875`). Depth lines and the snapshot renderer are unchanged.
+- `age_days` accepts a negative `birth_tick` (D97-D3) and still rejects bool/non-int and
+  `birth_tick > tick`: `src/socius_engine/domain/day_clock.py:263-276`.
 
-## A4 — replay/live parity evidence
+**Tests / command / output.**
 
-**Claim (D96a-D4).** The theme follows the viewed tick in live and replay scrub; scrubbing across
-a season/holiday boundary changes the theme; a future tick's clock never leaks into an earlier
-view; live uses `engine.clock_config`, replay derives the same config from settings and derives
-pre-D96 rows with `clock_for`.
+- `test_day_header_renders_derived_hour_and_night_cue` (`:181`) — exact lines:
+  `DZIEN 1 | faza=rano | godzina=0 | noc=tak` (tick 0), `... godzina=4 | noc=tak`,
+  `DZIEN 1 | faza=poludnie | godzina=6 | noc=nie`, `DZIEN 1 | faza=noc | godzina=22 | noc=tak`,
+  `DZIEN 2 | faza=rano | godzina=0 | noc=tak`; custom 4-tick / 4-day / night window 0→12 gives
+  `DZIEN 1 | faza=wieczor | godzina=12 | noc=nie`.
+- `test_agent_line_renders_plec_wiek_etap_after_existing_fragments` (`:211`) — exact line
+  `AGENT a:kael (Kael)|szynkarz|mood=0.60|energy=0.80|gold=14|traits=lojalny|social=0.50|purpose=0.50|plec=male|wiek=44l|etap=adult`.
+- `test_agent_line_without_lifecycle_props_is_pre_d97_identical` (`:232`) — absent props give
+  `AGENT a:kael (Kael)|szynkarz|mood=0.60|energy=0.80|gold=14` and no `plec=`/`wiek=`/`etap=`;
+  a sibling with the props appends the suffix.
+- `test_age_and_stage_boundaries_render_right_etap` (`:256`) — `15y 364d → child`, `16y → adult`,
+  `54y 399d → adult`, `55y → elder` (`days_per_year=400`).
+- `test_advancing_the_tick_moves_age_and_stage` (`:267`) — `birth_tick=0` at ticks
+  `6399/6400/21999/22000` renders `15l child` → `16l adult` → `54l adult` → `55l elder`.
+- `test_future_birth_tick_clamps_age_to_zero_without_crashing` (`:283`) — `birth_tick=50` at
+  tick 0 renders `plec=male|wiek=0l|etap=child`.
+- Updating the declared prompt change re-pinned existing exact-line/hash assertions (disclosed):
+  `tests/unit/test_context_builder.py:96,364,546-552,575,660-678`;
+  `tests/unit/test_d57_clock_granularity.py:507-521`;
+  `tests/unit/test_d74_question_followthrough.py:392-416` (prompt hash
+  `2136b08e495d19a905b9ca22aff1a257e75b70d45b50b29020f047da87028f6d`);
+  `tests/unit/test_d96_calendar.py:338-343` (`age_days(-1, 10) == 0`, negative birth allowed);
+  `tests/unit/test_models.py:21,31`; `tests/unit/test_d59_participant.py:149-160`;
+  `tests/unit/test_d79_s2_contract.py:309-314` (D97 fixture hash added to allowed moved set).
 
-- Scrubbed tick drives the client: `requestScrubTick` stores the fetched viewed row
-  (`town2d:1448-1484`, `society:1089-1132`), then `updateUI()` recomputes `clockForViewed()` →
-  `applyTheme()` (`town2d:3090-3100`, `society:2269-2279`). `clockForViewed` only reads a payload
-  whose `tick` equals the viewed tick and never reads `state.health` in scrub mode
-  (`town2d:719-736`, `society:582-599`).
-- Live vs replay clock authority: live from `engine.clock_config`
-  (`examples/bridge/server.py:1218-1232`), replay from settings
-  (`examples/bridge/server.py:113-120,1184-1189`); both feed the same `clock_for` derivation for
-  legacy rows (`:1312-1328`).
+---
 
-**Tests / commands / output.**
+## A4 — circadian character rule (D97-D6)
 
-- `test_replay_scrub_across_season_and_holiday_boundaries_follows_viewed_tick` (`:1062`) — real
-  `DemoBridge` in replay mode over a legacy trace with the custom calendar (`ticks_per_day=4,
-  days_per_year=8`), payloads fed to both node-harness views; scenario seeds a future tick-24 row
-  in `rowsByTick` before viewing tick 0, then scrubs 0→7→8→24→31→0→7:
-  - season boundary 7 (`wiosna`, day 2) → 8 (`lato`, day 3), keys and `clockVal` change;
-  - night/lamp follows the viewed clock (tick 0 hour 0 night + lamps; tick 7 day no lamps);
-  - holiday boundary 23→24: tick 24 `zima` + `boze_narodzenie` (`key` ends
-    `:boze_narodzenie:0`), tick 31 still holiday (`31 (day 8)`);
-  - no future leak: tick 0 stays `wiosna`, `holiday=null`, `0 (day 1)` despite the cached tick-24
-    row, and `themeAt(0)`/`themeAt(7)` after viewing the holiday/night tick are identical to the
-    first visit (`back0 == at0`, `back7 == at7`).
-- Live parity: `test_bridge_live_uses_engine_clock_config_as_the_clock_authority` (`:284`) and
-  `test_views_fall_back_to_forwarded_health_clock_before_first_row` (`:898`) cover the live-mode
-  path; live/replay equality for the same tick+config is asserted across A1 tests
-  (`clock_for(tick, config)` expected on every payload).
+**Claim.** Night is felt only through energy: active decay −0.03 (vs −0.02 by day), resting
+recovery +0.06 (vs +0.04 by day); mood, social and purpose are unchanged; `is_night=False` is the
+default and reproduces pre-D97 numbers; the engine call site derives the flag from the tick and
+configured night window. No social outcome was added.
 
-## A5 — legibility preserved
+- Constants `_NIGHT_ACTIVE_ENERGY_DECAY = 0.03`, `_NIGHT_RESTING_ENERGY_GAIN = 0.06`:
+  `src/socius_engine/domain/character.py:16-19`; `character_tick` keyword
+  `is_night: bool = False` `:42-50`, energy branches `:62-67`; `character_needs_tick` forwards it
+  `:80-112`; mood drift/bonuses unchanged `:69-77`.
+- Call site derives `night = is_night(tick_id, ticks_per_day=..., night_start_hour=...,
+  night_end_hour=...)` once per tick and passes `is_night=night`:
+  `src/socius_engine/orchestrator/tick_world.py:177-183,218`. Engine clock attributes validated in
+  `src/socius_engine/orchestrator/tick_engine.py:144-156`; static typing attributes added at
+  `src/socius_engine/orchestrator/tick_base.py:44-47`.
 
-**Claim (D96a-D5).** D88-D5 bubble cap, D88-D6 trust-graph label cap, the no-external-URL check
-and the D92/D92-a demo-truth assertions stay green; decorations add no canvas text and hide no
-labels.
+**Tests / command / output.**
 
-- Bubble cap unchanged: `examples/town2d/index.html` still `MAX_MAP_BUBBLES = 3`
-  (`grep -n "MAX_MAP_BUBBLES = " examples/town2d/index.html` → `525:  var MAX_MAP_BUBBLES = 3;`).
-- Trust-graph label cap (`society` `drawTrustLabels`, collision-aware) untouched; only the
-  backdrop/lamp layer was added around `drawTrustGraph`.
-- Room titles: when lamps are lit the title width budget shrinks by 14 px so the lamp never
-  overlaps room text (`examples/town2d/index.html:2470`), and `fillText` equality in both draw
-  tests proves no text was added or removed (`tests/unit/test_d96a_demo_clock_theme.py:1010,1056`).
-- No external URLs/CDN: both HTML files still pass the D88 check (no `http://`, `https://`,
-  `cdn`).
+- `test_character_circadian_night_day_energy_and_unchanged_mood` (`:294`) — day active
+  `0.5 → 0.48`, night active `0.5 → 0.47`; day resting `0.5 → 0.54`, night resting `0.5 → 0.56`;
+  mood and `mood_delta` identical day/night; default `is_night=False` equals the day tuple.
+- `test_character_needs_night_changes_only_energy_not_social_or_purpose` (`:347`) — day energy
+  `0.78` vs night `0.77`; `(mood, mood_delta, social, purpose)` identical.
+- `test_engine_call_site_passes_derived_night_flag` (`:439`) — real `TickEngine.run_tick` at tick 0
+  (night) commits energy `0.47`, tick 5 (day) `0.48`.
+- Re-pinned existing night-tick pins (disclosed; no rule weakening):
+  `tests/unit/test_d39_tick.py:299-335` (`0.77/0.52/0.96`, `is_night=True`);
+  `tests/unit/test_d45_tick.py:265-294` (`is_night=True` expectations);
+  `tests/integration/test_d39_character.py:186-190,331-339,371-376,419-424` (night energies
+  `0.77/0.61/0.96` and the seeded `AGENT` line with `plec=male|wiek=42l|etap=adult`);
+  `tests/integration/test_d45_needs_tick.py:145-148` (same suffix).
 
-**Tests / commands / output.**
+No social outcome, mood change, new setting or stored energy flag was added.
 
-```
-.venv/bin/python -m pytest tests/unit/test_d87_demo_bridge.py tests/unit/test_d88_playback.py \
-  tests/unit/test_d88a_rewind.py tests/unit/test_d89_indefinite.py \
-  tests/unit/test_d92_demo_truth.py tests/unit/test_d92a_action_label.py \
-  -o addopts="" -q -p no:cacheprovider
-61 passed, 1 skipped in 9.83s
-```
+---
 
-(1 named skip is the pre-existing loopback-bind/Node-environment-limited skip; the node-based
-tests ran — node v22.23.3 present.)
+## A5 — consistency / invariants (D97-D8)
 
-**Disclosed changed pinned assertions.** Only the exact-payload key-set assertions were updated
-for the added clock keys (no assertion weakened, other assertions untouched):
-- `tests/unit/test_d87_demo_bridge.py:377` (health keys: +8 clock keys, `world_day` kept),
-  `:414` (feed row keys: +8), `:519` (world latest keys: +8), `:606` (society keys: +8).
-- `tests/unit/test_d88_playback.py:556` (`society?tick` keys: +8), `:980` (live health keys: +8),
-  `:1082` (live society keys: +8).
-- Not changed: `tests/unit/test_d89_indefinite.py` (`health["world_day"] == 2` at tick 39 stays
-  true because the bridge derives the clock for the stale default-dump row; see A1), D88/D92/D92-a
-  HTML/legibility assertions, `test_d88_playback.py::test_html_inline_scripts_pass_node_check`.
+**Claim.** New Cypher check `C16_agent_lifecycle` enforces `birth_tick <= world tick` and the
+closed gender domain (also non-null on every `:Entity:Agent`); it is registered in `CHECKS` and
+`RULES`; integration proves a clean graph is green and violating rows are reported.
 
-## A6 — green gates + scope proof
+- `src/socius_engine/graph/cypher/checks/C16_agent_lifecycle.cypher:1-9` — matches
+  `(w:_WorldState {key:'world'})` and every `(a:Entity:Agent)` with `birth_tick IS NULL OR
+  birth_tick > w.tick OR gender IS NULL OR NOT gender IN ['female','male']`.
+- `INV-17` with `check="C16"`: `src/socius_engine/domain/invariants.py:136-142`; `CHECKS` C1..C16:
+  `:148`; `RULES["C16"]`: `src/socius_engine/orchestrator/consistency.py:36`; check query loaded
+  into `CHECK_QUERIES` via the standard loader (`tests/unit/test_d97_age_gender_lifecycle.py:470`).
+- Count pins updated for the new check: `tests/unit/test_d37_graph_units.py:238-281`,
+  `tests/unit/test_queries.py:23-27`, `tests/integration/test_consistency_check.py:24-27`
+  (15 → 16 checks/RULES), disclosed.
 
-**Commands / output (final run on the merged tree, clean before this evidence commit):**
+**Tests / command / output.**
+
+- `test_c16_agent_lifecycle_check_is_registered_and_static` (`:470`) — presence in
+  `CHECK_QUERIES`, static text contains both predicates, `INV-17 → C16`, `C16` in `CHECKS` and
+  `RULES`, no `.format`/f-string.
+- `test_c16_clean_graph_green_and_reports_lifecycle_violations`
+  (`tests/integration/test_d97_age_gender.py:28`) — clean seeded graph returns `[]`; after
+  `kael.birth_tick = 1` and `marta.gender = 'other'`, the check reports exactly those two agents.
+
+Full integration suite (real Neo4j on `:7688`, own DB reset/cleaned per fixture):
 
 ```
-UV_CACHE_DIR=/tmp/uvcache-d96a env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY make test-fast
-# rc=0 (Makefile passes -q on top of pyproject addopts "-q", summary line suppressed); equivalent:
-.venv/bin/python -m pytest tests/unit tests/contract tests/e2e -q -o addopts="" -p no:cacheprovider
-2319 passed, 1 skipped in 25.71s
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY -u DEEPSEEK_API_KEY -u OPENAI_API_KEY \
+  SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 .venv/bin/python -m pytest tests/integration \
+  -q -o addopts="" -p no:cacheprovider
+232 passed in 48.11s
+```
 
+---
+
+## A6 — manifest, recorded pair and mock re-stamp (D97-D5, D97-D10)
+
+**Manifest pair.** Base manifest at baseline `19e4a8b` vs new manifest with the fixture patch:
+`benchmarks/results/external/ab-d97-manifests/{base,new,eligibility}.json`.
+
+- `verdict: "pair_required"`, `pair_required: true`, `reasons: ["manifest_hash_changed"]`
+  (`eligibility.json:21-25`); `digest_changed: false`, `dispatch_changed: false` (`:13-14`).
+- `changed_hashes` (`eligibility.json:4-12`): `fixture_sha256` plus all six
+  `mock_context_sha256.*` (`turn_0`, `turn_0_repair`, `repeat_turn_0`, `repeat_turn_1`,
+  `repeat_turn_1_repair`, `s2_turn_0`).
+- Unchanged: `system_prompt_sha256`, `action_schema_sha256`, `behaviour_sha256`,
+  `s2_system_prompt_sha256`, `s2_proposal_schema_sha256`, `s2_contract_hint_sha256`,
+  `repair_texts_sha256`, `structured_hint_sha256` (`base.json:2-3,25,30` vs `new.json:2-3,25,30`).
+- `fixture_sha256` `28268c89…` → `44ee070555df157fbd248a6d1460eef23a4d237525c7eba51e03b219f39e50d9`
+  (`base.json:4` vs `new.json:4`); manifest sha256 `2b5d78bd…` → `763280c8…`
+  (`eligibility.json:16-18`).
+
+**Recorded pair (80 ticks, seed 42, `deepseek-flash`, resolved `DeepSeek-V4.1-Flash`,
+`dirty=false`, `reset_verified=true`, `incomplete=false`).** Base arm `B_D97_base` is the
+architect's surviving D97-D10 run 2 (run 1 was lost with its checkout, disclosed in TASKS D97-D10;
+the surviving `/tmp/d97-base-arm/ab-armB-d97-base/` artefacts were copied into the worktree;
+`ab-armB-d97-base/summary.json` and `d97-pair/base/summary.json` are byte-identical, sha256
+`dfa512f8ac3625c041f3c825d4b4be410c80ab4f333b9b68972d48641f8b6752`). Post arm `B_D97` ran at
+`f47806b` (implementation + demo fixture patch; the only later commit is documentation) with the
+same params on the isolated `:7688` container.
+
+| metric | base (`19e4a8b`) | post (`f47806b`) |
+|---|---|---|
+| commit / dirty | `19e4a8b…` / `false` (`d97-pair/base/summary.json:3-4`) | `f47806b…` / `false` (`d97-pair/post/summary.json:3-4`) |
+| ticks completed | 80 (`base summary:8`) | 80 (`post summary:8`) |
+| turns / degraded | 88 / 0 (`base:2677`) | 95 / 1 = **1.05 %** (`post:2561`) |
+| degraded reasons | `{}` (recorded zero, `base:2678`) | `E_REF_UNKNOWN_AGENT` 1 (`post:2562-2564`) |
+| `answered_lexical@5` | 12/13 = 92.31 % (`base:475-481`) | 15/17 = 88.24 % (`post:486-492`) |
+| `answered_any@5` | 13/13 = 100 % (`base:455-461`) | 16/17 = 94.12 % (`post:466-472`) |
+| `id_leakage` speech | **0/51** (`base:807`, recorded zero) | **0/49** (`post:802`, recorded zero) |
+| `id_leakage` S2 summaries | **0/10** (`base:817-821`, recorded zero) | **0/10** (`post:812-816`, recorded zero) |
+| tokens prompt / completion / total | 603,281 / 96,923 / **700,204** (`base:2516`) | 647,074 / 88,464 / **735,538** (`post:2400`) |
+| calls / attempts | 107 / 107 (`base summary` usage) | 114 / 115 (`post summary` usage) |
+| `conflict_retry` | 2 (`base:2679`) | 3 (`post:2565`) |
+| wall_s | 308.86 | 319.84 |
+| stage distribution (roster at tick 0/80) | 2 adult, 1 elder, 0 child; 2 male, 1 female | same fixture roster: 2 adult, 1 elder, 0 child; 2 male, 1 female |
+| night ticks (`is_night=true`) | 28/80 | 28/80 |
+
+Base and post summaries: `benchmarks/results/external/d97-pair/{base,post}/summary.json`; traces
+`.../trace.jsonl` (80 rows each, force-added; `git diff --name-status` shows them tracked). Base
+arm copy: `benchmarks/results/external/ab-armB-d97-base/`. Post sample single-seed/single-provider
+pair is observability, not a distribution (recorded honestly; the deterministic mechanism tests
+are the proof). Zeros (degraded base, `id_leakage`, S2 id leakage, children) are recorded as
+negative/zero results, not caveats.
+
+**Mock re-stamp.** `benchmarks/results/summary.csv` and `benchmarks/results/ablations/summary.csv`
+are both stamped `f47806b5d3134c741ff6a99b1b92fc5d0fbb6ada,False` (all rows); `make audit` reports
+`0 fail, 0 warn` and only docs/artefacts changed since the stamp (see A7). The stamp commit
+`f47806b` is an ancestor of the final evidence commit; no benchmark code or result was edited by
+hand.
+
+---
+
+## A7 — green gates, baseline fails
+
+All commands run from `.worktrees/d97-age-gender-stages` on the tree at `5a34143` with provider
+keys unset (`LLM_API_KEY`/`LLM_SYSTEM2_API_KEY` are exported by the launcher; unset for tests).
+
+```
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY -u DEEPSEEK_API_KEY -u OPENAI_API_KEY make test-fast
+# rc=0; equivalent pytest -o addopts="" -q:
+2338 passed, 1 skipped in 25.94s
+```
+
+```
 make lint
 All checks passed!
-348 files already formatted
+350 files already formatted
 
 make typecheck
 Success: no issues found in 116 source files
@@ -287,55 +362,77 @@ make test-prompts
 PASS  prompt templates/routing consistent (13 templates, 13 assignments, 13 short-command rows)
 
 make audit
-audit: 0 fail, 0 warn, 12 info   (dead-ref: 1790 path-like tokens in 33 docs, 26 allowlisted/historical)
+audit: 0 fail, 0 warn, 12 info
+INFO bench  stamped f47806b5d3134c741ff6a99b1b92fc5d0fbb6ada; only docs/artefacts changed since benchmarks/results/summary.csv
+INFO bench  stamped f47806b5d3134c741ff6a99b1b92fc5d0fbb6ada; only docs/artefacts changed since benchmarks/results/ablations/summary.csv
 ```
 
-These are the final post-merge, post-evidence-run outputs on the committed tree (no thesis link
-`FAIL` and no DOCX `WARN` appeared in this worktree's audit).
-
-**Baseline-fails evidence (pre-gate result).** Implementation diff stashed (`git stash push --
-examples`, baseline `5a5f0dc`) while the new test module was kept:
+Integration and concurrency (real Neo4j on `:7688`; separate DB state per fixture):
 
 ```
-.venv/bin/python -m pytest tests/unit/test_d96a_demo_clock_theme.py -q -p no:cacheprovider --tb=no
-FFFFFFFFFFFFF
-13 failed in ...
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY -u DEEPSEEK_API_KEY -u OPENAI_API_KEY \
+  SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 .venv/bin/python -m pytest tests/integration \
+  -q -o addopts="" -p no:cacheprovider
+232 passed in 48.11s
+
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY -u DEEPSEEK_API_KEY -u OPENAI_API_KEY \
+  SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 .venv/bin/python -m pytest tests/concurrency \
+  -q -o addopts="" -p no:cacheprovider
+6 passed in 4.97s
 ```
 
-All 13 new tests fail on the pre-gate baseline (5 bridge tests: missing forwarded clock keys /
-`clock_config` property; 8 node-harness tests: missing `themeForClock`, forwarded-clock display,
-drawn theme layers and scrub theme). The 7 updated pinned key-set assertions in
-`test_d87_demo_bridge.py` / `test_d88_playback.py` also fail on the baseline (the baseline payload
-lacks the clock keys).
-
-**Scope proof.**
+**Baseline-fails evidence (every new test).** Extracted `git archive main` (pre-gate baseline
+`0ed08d7`/`19e4a8b` code) to `/tmp/d97-base-check`, copied only the two new D97 test modules, ran
+them with `PYTHONPATH=/tmp/d97-base-check/src` against the same `:7688` Neo4j:
 
 ```
-git diff --name-status main  (before this evidence commit)
-M docs/guides/RUN_GUIDE.md
-M examples/bridge/server.py
-M examples/society/index.html
-M examples/town2d/index.html
-M tests/unit/test_d87_demo_bridge.py
-M tests/unit/test_d88_playback.py
-A tests/unit/test_d96a_demo_clock_theme.py
-git diff --name-only main -- src world scenarios tools/prompt_manifest.py benchmarks/results
-(empty)
-bash automation/workflow/check-role-scope.sh implementer main
-check-role-scope: OK (implementer, base=main)
-git diff --check main -- docs examples tests   # rc=0
+env -u LLM_API_KEY -u LLM_SYSTEM2_API_KEY SOCIUS_TEST_NEO4J_URI=bolt://localhost:7688 \
+  PYTHONPATH=/tmp/d97-base-check/src .venv/bin/python -m pytest \
+  tests/unit/test_d97_age_gender_lifecycle.py tests/integration/test_d97_age_gender.py \
+  -q -o addopts="" -p no:cacheprovider
+21 failed in 0.59s
 ```
 
-No `src/**` change, no manifest/prompt/fixture/benchmark change (manifest neutral, no pair, no
-mock re-stamp), no new endpoint/CLI flag/dependency.
+All 16 unit tests + 2 integration tests = 18 functions, 21 collected cases including the
+`test_age_and_stage_boundaries_render_right_etap` 4-case parametrisation; all 21 fail on baseline
+(e.g. `KeyError: 'gender'` for the seeded node props and `unknown check query:
+'C16_agent_lifecycle'`). All pass on the D97 tree (included in the 2338-passed run above and the
+`tests/integration` 232-passed run).
 
-## Docs (D96a-T5)
+Note on digest: `deterministic_digest()` itself is untouched and no D97 field was added to
+`TickReport`/`WorldStateSnapshot` (D97-D4); `tests/e2e/test_determinism.py` passes. The declared
+D97-D5 prompt change moved the one D64 golden-trace digest that has an active turn (tick 10,
+`59e8aa8f…` → `92adefbd…`, `tests/fixtures/d64/golden_trace_demo.json:23,36`); `test_d64_golden_trace.py`
+is green on the current tree (2 passed, serial == batched, tick 10 only), disclosed rather than
+hidden.
 
-`docs/guides/RUN_GUIDE.md` §12 updated (via `impl-docs`): health field table with the eight clock
-keys and `world_day` alias (`:283-291`, note `:303-306`), new `#### Clock theme (D96-a)` subsection
-(`:345-379`), bridge JSON contract with the clock keys and forwarding/source rule (`:492-515`,
-`:525-533`), known-limits bullet (`:537-540`).
+---
+
+## A8 — scope proof and disclosures
+
+- `bash automation/workflow/check-role-scope.sh implementer main` →
+  `check-role-scope: OK (implementer, base=main)` rc=0.
+- No `examples/**`, migration, `automation/**`, `.pi/**`, `tools/**`, `Makefile`, README/TASKS/
+  BACKLOG/AUDIT_REPORT/TECH_DEBT, thesis/DOCX, or new dependency/setting; `ImplementerWrite:
+  benchmarks/results, world/demo_v1.json` respected.
+- Disclosed files beyond D97-D1's illustrative enumeration (still inside `src/`/`tests/`/declared
+  artefacts): `src/socius_engine/api/engine.py` and `src/socius_engine/cli/commands/run.py` pass
+  the resolved `days_per_year`/night window into `ContextBuilder` so the D97-D5 header and
+  `wiek`/`etap` follow the configured calendar instead of defaults; `src/socius_engine/
+  orchestrator/tick_base.py` adds three static-typing attributes used by `tick_world.py`;
+  `src/socius_engine/domain/__init__.py` re-exports `Gender`; `tests/unit/test_d79_s2_contract.py`
+  adds `fixture_sha256` to the allowed moved-hash set (the fixture genuinely moved the manifest).
+- D97-D1 conditional `docs/engineering/API.md` was **not** edited (no `socius_engine.api` exported
+  symbol changed; only `domain` re-export + model fields). Note for the architect/cleanup: the
+  D96 section of `docs/engineering/API.md` still says "No prompt text changed (the rendered
+  `DZIEN` line stays day + phase only)", which D97-D5 supersedes; left untouched to stay inside
+  the D97-D1 write boundary.
+- `git diff --check` is clean except the pre-existing CRLF line endings in the regenerated
+  benchmark CSV artefacts (`benchmarks/results/{,ablations/}summary.csv`, already CRLF on `main`);
+  excluding `benchmarks/results` it is empty.
 
 ## Open questions
 
-None. No requirement was found impossible or wrong; no `BLOCKED` handoff.
+None blocking. The only note is the `docs/engineering/API.md` D96 prompt sentence above, which
+the D97-D1 boundary did not authorize editing; recommend the architect fold that doc update into
+housekeeping or cleanup-D97.

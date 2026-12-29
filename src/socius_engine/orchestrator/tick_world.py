@@ -20,6 +20,7 @@ from ..domain import (
 from ..domain.character import character_needs_tick
 from ..domain.day_clock import (
     day_for,
+    is_night,
     is_open_planner_task,
     plan_daily_task,
 )
@@ -173,6 +174,13 @@ class TickWorldMixin(_TickEngineBase):
 
         state = await self.repository.world_state()
         graph_version = int(state["graph_version"])
+        # D97: derive the night flag once per tick from the configured clock + night window.
+        night = is_night(
+            tick_id,
+            ticks_per_day=self.ticks_per_day,
+            night_start_hour=self.night_start_hour,
+            night_end_hour=self.night_end_hour,
+        )
 
         for agent_key in sorted(self.agents):
             core = await self.repository.agent_core(agent_key)
@@ -207,6 +215,7 @@ class TickWorldMixin(_TickEngineBase):
                 spoke_involved=agent_key in spoke_involved,
                 began_task=agent_key in began_task_agents,
                 completed_task=agent_key in completed_task_agents,
+                is_night=night,
             )
             ctx = GraphContext(
                 root_key=agent_key,

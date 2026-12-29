@@ -1,9 +1,9 @@
 {
   "world": { "key": "world", "tick": 0, "seed": 1337, "schema_version": 1 },
   "agents": [
-    { "key": "kael", "name": "Kael", "role": "szynkarz", "mood": 0.6, "energy": 0.8, "gold": 14, "traits": ["lojalny", "podejrzliwy"] },
-    { "key": "barris", "name": "Barris", "role": "najemnik", "mood": -0.2, "energy": 0.55, "gold": 3, "traits": ["porywczy", "dumny"] },
-    { "key": "marta", "name": "Marta", "role": "gończyni", "mood": 0.4, "energy": 0.9, "gold": 9, "traits": ["spostrzegawcza"] }
+    { "key": "kael", "name": "Kael", "role": "szynkarz", "mood": 0.6, "energy": 0.8, "gold": 14, "traits": ["lojalny", "podejrzliwy"], "gender": "male", "birth_tick": -16800 },
+    { "key": "barris", "name": "Barris", "role": "najemnik", "mood": -0.2, "energy": 0.55, "gold": 3, "traits": ["porywczy", "dumny"], "gender": "male", "birth_tick": -12400 },
+    { "key": "marta", "name": "Marta", "role": "gończyni", "mood": 0.4, "energy": 0.9, "gold": 9, "traits": ["spostrzegawcza"], "gender": "female", "birth_tick": -23200 }
   ],
   "locations": [
     { "key": "karczma", "name": "Karczma", "kind": "tavern", "region": "Stare Miasto" },

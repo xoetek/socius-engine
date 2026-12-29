@@ -1,6 +1,6 @@
 """ConsistencyChecker — the invariant sweep over the SSoT (M8-T1, thesis 4.1/4.8).
 
-Runs the ``C01–C14`` Cypher checks through the repository and adds trace-level findings (degraded
+Runs the ``C01–C16`` Cypher checks through the repository and adds trace-level findings (degraded
 turns, missing digests). The CLI is a thin renderer over this class; tests use it directly.
 """
 
@@ -33,6 +33,7 @@ RULES: dict[str, str] = {
     "C13": "belief integrity (INV-14)",
     "C14": "contradictions are reviewed (INV-15)",
     "C15": "name claims are structurally sound (INV-16)",
+    "C16": "agent lifecycle props are valid (INV-17)",
 }
 
 

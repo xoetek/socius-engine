@@ -265,6 +265,7 @@ async def test_speak_to_updates_social_once_and_keeps_d39_mood_flags(tmp_path: A
             spoke_involved=True,
             began_task=False,
             completed_task=False,
+            is_night=True,
         ),
         "barris": character_needs_tick(
             -0.2,
@@ -277,6 +278,7 @@ async def test_speak_to_updates_social_once_and_keeps_d39_mood_flags(tmp_path: A
             spoke_involved=False,
             began_task=False,
             completed_task=False,
+            is_night=True,
         ),
         "marta": character_needs_tick(
             0.4,
@@ -289,6 +291,7 @@ async def test_speak_to_updates_social_once_and_keeps_d39_mood_flags(tmp_path: A
             spoke_involved=True,
             began_task=False,
             completed_task=False,
+            is_night=True,
         ),
     }
     for agent, (mood, energy, delta, social, purpose) in expected.items():

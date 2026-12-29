@@ -196,7 +196,7 @@ TASK_CONDITION_LABEL_MET = "SPEŁNIONY"
 TASK_CONDITION_LABEL_UNMET = "NIESPEŁNIONY"
 TASK_CONDITION_LABEL_UNKNOWN = "NIEZNANY"
 TASK_CONDITION_TEMPLATE = "warunek: %(condition)s — %(label)s"
-DAY_HEADER_TEMPLATE = "DZIEN %(day)s | faza=%(phase)s"
+DAY_HEADER_TEMPLATE = "DZIEN %(day)s | faza=%(phase)s | godzina=%(hour)s | noc=%(night)s"
 QUESTION_LINE_TEMPLATE = 'PYTANIE od %(asker_ref)s (czeka na odpowiedź): "%(text)s"'
 LOCATION_MISSING_LINE = "LOKALIZACJA l:?|wspolobecni=-"
 LOCATION_LINE_TEMPLATE = "LOKALIZACJA l:%(location)s|wspolobecni=%(companions)s"

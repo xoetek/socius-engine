@@ -186,7 +186,8 @@ async def test_s1_prompt_from_seeded_graph_renders_kael_traits(seeded):
     built = ContextBuilder(budget_tokens=2000).build(ctx, agent_key="kael")
     line = next(x for x in built.text.splitlines() if x.startswith("AGENT a:kael"))
     assert line == (
-        "AGENT a:kael (Kael)|szynkarz|mood=0.60|energy=0.80|gold=14|traits=lojalny,podejrzliwy"
+        "AGENT a:kael (Kael)|szynkarz|mood=0.60|energy=0.80|gold=14|"
+        "traits=lojalny,podejrzliwy|plec=male|wiek=42l|etap=adult"
     )
     again = ContextBuilder(budget_tokens=2000).build(ctx, agent_key="kael")
     assert again.text == built.text and again.prompt_hash == built.prompt_hash
@@ -331,10 +332,11 @@ async def test_tick_updates_energy_for_active_and_asleep_agents(seeded, tmp_path
     barris = await _agent_props(seeded, "barris")
     marta = await _agent_props(seeded, "marta")
 
-    # kael was ACTIVE -> energy -0.02 (plus S1 idle already bumped version); others ASLEEP -> +0.04.
-    assert kael["energy"] == pytest.approx(0.78)
-    assert barris["energy"] == pytest.approx(0.59)
-    assert marta["energy"] == pytest.approx(0.94)
+    # Tick 0 is a night tick (hour 0 in 21..05): kael was ACTIVE -> energy -0.03 (plus S1 idle
+    # already bumped version); others ASLEEP -> +0.06 under the D97-D6 circadian rule.
+    assert kael["energy"] == pytest.approx(0.77)
+    assert barris["energy"] == pytest.approx(0.61)
+    assert marta["energy"] == pytest.approx(0.96)
     # Mood drifts 5% toward 0 with no event terms on a WAIT tick.
     assert kael["mood"] == pytest.approx(0.57) and kael["mood_delta"] == pytest.approx(-0.03)
     assert barris["mood"] == pytest.approx(-0.19)
@@ -371,7 +373,7 @@ async def test_speak_target_mood_bonus_and_mood_activation_reason(seeded, tmp_pa
     # -0.2 * 0.95 + 0.15 = -0.04; delta = -0.04 - (-0.2) = 0.16.
     assert barris["mood"] == pytest.approx(-0.04)
     assert barris["mood_delta"] == pytest.approx(0.16)
-    assert barris["energy"] == pytest.approx(0.59)  # ASLEEP target
+    assert barris["energy"] == pytest.approx(0.61)  # ASLEEP target, night tick
     assert (await _agent_props(seeded, "kael"))["mood"] == pytest.approx(0.57)
 
     rows = {str(row["agent"]): row for row in await repo.activation_signals(1)}
@@ -419,7 +421,7 @@ async def test_complete_task_agent_gets_mood_bonus_from_committed_command(seeded
     # 0.6 * 0.95 + 0.15 = 0.72; delta = 0.12.
     assert kael["mood"] == pytest.approx(0.72)
     assert kael["mood_delta"] == pytest.approx(0.12)
-    assert kael["energy"] == pytest.approx(0.78)
+    assert kael["energy"] == pytest.approx(0.77)
     async with seeded.session() as session:
         record = await (
             await session.run("MATCH (t:Task {key:'t_seed_debt'}) RETURN t.status AS s")

@@ -18,6 +18,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .conditions import TaskCondition
+from .enums import Gender
 from .intent import IntentRule
 from .prompts_pl import POLISH_DIACRITICS_ASCII
 
@@ -125,11 +126,20 @@ class AgentSeed(BaseModel):
     energy: float = Field(1.0, ge=0, le=1)
     gold: int = Field(0, ge=0)
     traits: list[str] = Field(default_factory=list, max_length=6)
+    gender: Gender
+    birth_tick: int
 
     @field_validator("key")
     @classmethod
     def _key(cls, v: str) -> str:
         return validate_key(v)
+
+    @field_validator("birth_tick", mode="before")
+    @classmethod
+    def _birth_tick(cls, value: object) -> object:
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("birth_tick must be an int")
+        return value
 
 
 class LocationSeed(BaseModel):

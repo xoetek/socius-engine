@@ -62,6 +62,8 @@ def _agent_row(a: AgentSeed) -> dict[str, Any]:
         "energy": a.energy,
         "gold": a.gold,
         "traits": a.traits,
+        "gender": a.gender.value,
+        "birth_tick": a.birth_tick,
         "status": "alive",
         "cognitive_state": "ACTIVE",
         "next_think_tick": 0,
@@ -186,6 +188,7 @@ _NODE_TEMPLATES = {
         "ON CREATE SET n.id = row.id "
         "SET n.label = 'Agent', n.name = row.name, n.kind = row.kind, n.role = row.role, "
         "n.mood = row.mood, n.energy = row.energy, n.gold = row.gold, n.traits = row.traits, "
+        "n.gender = row.gender, n.birth_tick = row.birth_tick, "
         "n.status = row.status, n.cognitive_state = row.cognitive_state, "
         "n.next_think_tick = row.next_think_tick, n.source = row.source, n.confidence = row.confidence, "
         "n.visibility = row.visibility, n.schema_version = row.schema_version, "
