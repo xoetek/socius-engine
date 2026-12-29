@@ -1,6 +1,7 @@
 // M6-T1 — per-agent activation signals in one pass (bounded result set).
 // last decision tick, nearest task due, co-located agent count, trusted company (D91-D5.4).
 MATCH (a:Entity:Agent {key: $agent_key})
+WHERE a.status = 'alive'
 OPTIONAL MATCH (a)-[r:ASSIGNED_TO]->(t:Task)
   WHERE r.valid_to_tick IS NULL AND t.status IN ['open', 'in_progress', 'blocked']
 OPTIONAL MATCH (a)-[loc:LOCATED_IN]->(l:Location) WHERE loc.valid_to_tick IS NULL

@@ -182,10 +182,13 @@ class TickWorldMixin(_TickEngineBase):
             night_end_hour=self.night_end_hour,
         )
 
-        for agent_key in sorted(self.agents):
+        for agent_key in sorted(self._living_agents()):
             core = await self.repository.agent_core(agent_key)
             props = core.get("agent") if isinstance(core, Mapping) else None
             if not isinstance(props, Mapping):
+                continue
+            if str(props.get("status") or "") == "dead" or props.get("died_tick") is not None:
+                self._dead_agents.add(agent_key)
                 continue
             raw_mood = props.get("mood")
             raw_energy = props.get("energy")
@@ -309,7 +312,7 @@ class TickWorldMixin(_TickEngineBase):
             deadline_at=deadline_at, failures=failures, replay=replay
         )
         actions: list[ValidatedAction] = []
-        for agent_key in sorted(self.agents):
+        for agent_key in sorted(self._living_agents()):
             rows = await self._planner_task_rows(tick_id, agent_key)
             if rows is None:
                 continue

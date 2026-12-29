@@ -72,6 +72,11 @@ class _ScriptedTx:
     async def run(self, query: str, **params: Any) -> _ScriptedResult:
         name = _QUERY_NAME_BY_TEXT.get(query)
         assert name is not None, f"unregistered query text: {query!r}"
+        # D98-D6: the writer's commit-time dead-agent guard reads agent_core before every
+        # non-death/non-ambient action. Treat an unscripted guard read as transparent so the
+        # D83 call-order assertions remain about the template sequence under test.
+        if name == "agent_core" and name not in self._script:
+            return _ScriptedResult(_rows_from(self._defaults.get(name)))
         self._calls.append((name, params))
         if name in self._script:
             queued = self._script[name]

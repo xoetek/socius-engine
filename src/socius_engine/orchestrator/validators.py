@@ -226,6 +226,21 @@ def _in_transit(ctx: GraphContext, agent_key: str) -> bool:
     return props.get("moving_to") is not None and props.get("arrival_tick") is not None
 
 
+def _agent_is_dead(ctx: GraphContext, key: str) -> bool:
+    """D98-D6: True when the Agent node ``key`` carries dead status or a ``died_tick``."""
+    agent_key = key[2:] if key.startswith("a:") else key
+    agent = next(
+        (node for node in ctx.nodes if node.key == agent_key and node.label == "Agent"), None
+    )
+    if agent is None:
+        return False
+    props = agent.props or {}
+    status = props.get("status")
+    if status == "dead" or getattr(status, "value", status) == "dead":
+        return True
+    return props.get("died_tick") is not None
+
+
 def _resolve_routes(ctx: GraphContext, routes: Sequence[RouteEdge] | None) -> tuple[RouteEdge, ...]:
     if routes is not None:
         return tuple(routes)
@@ -622,6 +637,17 @@ class SemanticValidator:
             assert resolved_decision is not None
             decision = resolved_decision
         action = decision.action
+        # D98-D6: an actor that is dead cannot act; the bound agent anchor is checked even for a
+        # Player dialogue whose actor identity is the Player key.
+        if _agent_is_dead(ctx, agent_id):
+            return self._fail(
+                ErrorCode.E_AGENT_DEAD,
+                "/action",
+                action.type,
+                REPAIR_HINTS[ErrorCode.E_AGENT_DEAD],
+                attempt=attempt,
+                agent_id=agent_id,
+            )
         # D49-K5: an in-transit agent has no location and no turn; any turn that somehow arises
         # gets a repairable E_IN_TRANSIT for MOVE_TO and every co-location-dependent effect,
         # before any target lookup can turn it into a different refusal.
@@ -689,6 +715,15 @@ class SemanticValidator:
                     f"/action/{field}",
                     handle,
                     f"expected a {expected} node",
+                    attempt=attempt,
+                    agent_id=agent_id,
+                )
+            if node.label == "Agent" and _agent_is_dead(ctx, node.key):
+                return self._fail(
+                    ErrorCode.E_AGENT_DEAD,
+                    f"/action/{field}",
+                    handle,
+                    REPAIR_HINTS[ErrorCode.E_AGENT_DEAD],
                     attempt=attempt,
                     agent_id=agent_id,
                 )

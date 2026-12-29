@@ -10,6 +10,7 @@ from enum import StrEnum
 from typing import Any
 
 __all__ = [
+    "AGENT_DEAD_REPAIR_HINT",
     "ActionBudgetExceeded",
     "Conflict",
     "ConflictPolicy",
@@ -72,6 +73,8 @@ class ErrorCode(StrEnum):
     E_NOT_CO_LOCATED = "E_NOT_CO_LOCATED"
     # D93-D3: co-located SPEAK_TO whose target's LOCATED_IN stay no longer covers the event tick.
     E_TARGET_LEFT = "E_TARGET_LEFT"
+    # D98-D6: an action by or targeting a dead agent is refused typed.
+    E_AGENT_DEAD = "E_AGENT_DEAD"
     E_GOLD_INSUFFICIENT = "E_GOLD_INSUFFICIENT"
     # D91: PAY_GOLD toward a negative-trust target is refused before any write.
     E_DISTRUST = "E_DISTRUST"
@@ -110,10 +113,12 @@ class ErrorCode(StrEnum):
 TARGET_LEFT_REPAIR_HINT = (
     "target left the location before your speech; choose a co-located agent or wait"
 )
+AGENT_DEAD_REPAIR_HINT = "this agent is dead and can no longer act; choose a living agent"
 
-# D93-D3: repair hints keyed by typed code (semantic validation and receipts reuse it).
+# D93-D3/D98-D6: repair hints keyed by typed code (semantic validation and receipts reuse it).
 REPAIR_HINTS: dict[ErrorCode, str] = {
     ErrorCode.E_TARGET_LEFT: TARGET_LEFT_REPAIR_HINT,
+    ErrorCode.E_AGENT_DEAD: AGENT_DEAD_REPAIR_HINT,
 }
 
 

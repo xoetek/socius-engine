@@ -256,7 +256,7 @@ class TickTurnMixin(_TickEngineBase):
                 routine_kind=routine_kind_for(self.session_seed, tick_id, agent_key),
             )
             for agent_key in sorted(set(plan.deferred))
-            if agent_key not in active
+            if agent_key not in active and agent_key not in self._dead_agents
         )
 
     async def _signals(self, tick: int) -> dict[str, AgentSignals] | None:

@@ -23,7 +23,13 @@ from ..domain import (
     WriteOutcome,
     uuid7,
 )
-from ..domain.day_clock import PLANNER_CREATED_BY
+from ..domain.day_clock import (
+    ADULT_AGE_YEARS,
+    DAYS_PER_YEAR,
+    ELDER_AGE_YEARS,
+    PLANNER_CREATED_BY,
+    TICKS_PER_DAY,
+)
 from ..domain.ontology import validate_key
 from ..domain.prompts_pl import EVENT_SUMMARY_TEMPLATES
 from ..simulation import monotonic_ms
@@ -56,6 +62,8 @@ TEMPLATE_BY_KIND: dict[str, str] = {
     "character_tick": "T14_character_tick",
     "create_task": "T15_create_task",
     "ambient_beat": "T16_ambient_beat",
+    # D98-D2: the engine-driven old-age death write (T26 name already taken by a read).
+    "death": "T28_death",
 }
 
 # D51 I5: declarative condition kind -> static read guard template (returns a row when unmet).
@@ -83,6 +91,7 @@ _VERSION_GUARDED = {
     "transfer_gold",
     "transfer_item",
     "character_tick",
+    "death",
 }
 
 # Kinds that take a per-agent lease (agent-scoped writes).
@@ -119,6 +128,7 @@ _GUARD_BY_KIND = {
     "transfer_gold": ("Agent", "agent"),
     "transfer_item": ("Item", "item_key"),
     "character_tick": ("Agent", "agent"),
+    "death": ("Agent", "agent"),
 }
 
 
@@ -268,6 +278,36 @@ class Writer:
             # with a typed error before any parameter binding, never ParameterMissing.
             raise TurnRejected(ErrorCode.E_UNSUPPORTED_KIND)
         params = self._params(turn, action, idx)
+        # D98-D6: commit-time dead-agent guard (race-safe backstop beside the validators).
+        # Skipped for the engine death write itself and for ambient beats (no Agent actor).
+        if action.kind not in {"death", "ambient_beat"}:
+            actor_key = turn.agent_key
+            if action.kind in {"player_speak", "player_introduce"}:
+                bound_agent_key = action.params.get("bound_agent_key")
+                if isinstance(bound_agent_key, str) and bound_agent_key:
+                    actor_key = bound_agent_key
+            await self._guard_agent_alive(tx, actor_key, role="act")
+            direct_targets: list[str] = []
+            if action.kind == "speak":
+                raw_targets = action.params.get("targets")
+                if isinstance(raw_targets, (list, tuple)):
+                    direct_targets.extend(
+                        str(target) for target in raw_targets if isinstance(target, str) and target
+                    )
+                target_key = action.params.get("target_key")
+                if isinstance(target_key, str) and target_key:
+                    direct_targets.append(target_key)
+            elif action.kind == "player_speak":
+                target_key = action.params.get("target_key")
+                if isinstance(target_key, str) and target_key:
+                    direct_targets.append(target_key)
+            elif action.kind in {"transfer_gold", "transfer_item"}:
+                to_key = action.params.get("to_key")
+                if isinstance(to_key, str) and to_key:
+                    direct_targets.append(to_key)
+            for target in dict.fromkeys(direct_targets):
+                if target != actor_key:
+                    await self._guard_agent_alive(tx, target, role="be targeted")
         # D23-T2: a SUCCESS closure is allowed only when the debt it depends on is settled. The
         # guard is a separate read in the same transaction, so a stale task version below still
         # surfaces as E_STALE_SNAPSHOT rather than being misclassified as an illegal transition.
@@ -411,6 +451,69 @@ class Writer:
             # T16 MATCHes the beat's Location before MERGE-create: no row means the fixture
             # location does not exist, refused typed instead of auditing an empty write.
             raise TurnRejected(ErrorCode.E_REF_UNKNOWN_NODE)
+
+    @staticmethod
+    async def _guard_agent_alive(tx: Any, key: str, *, role: str) -> None:
+        """D98-D6: refuse an action by/against a dead agent (race-safe commit-time backstop).
+
+        Reads the committed Agent via the static ``agent_core`` query (no new Cypher files). A
+        missing row or a non-Agent key (planner/world/player:* keys) passes untouched.
+        """
+        result = await tx.run(read_query("agent_core"), agent_key=key, neighbour_cap=0)
+        row = await result.single()
+        if row is None:
+            return
+        try:
+            node = row["agent"]
+        except (KeyError, TypeError):
+            return
+        if node is None:
+            return
+        status: Any = None
+        getter = getattr(node, "get", None)
+        if callable(getter):
+            status = getter("status", None)
+        else:
+            try:
+                status = node["status"]
+            except (KeyError, TypeError):
+                status = None
+        if status is not None and str(status) == "dead":
+            raise Conflict(
+                f"agent {key!r} is dead and can no longer {role}",
+                code=ErrorCode.E_AGENT_DEAD,
+                policy=ConflictPolicy.REJECT,
+                expected="alive",
+                actual="dead",
+                guard="agent_alive",
+                node=key,
+            )
+
+    @staticmethod
+    def _death_params(turn: ValidatedTurn, raw: dict[str, Any]) -> dict[str, Any]:
+        """Validate D98 ``death`` action params (summary + calendar thresholds for T28_death)."""
+        summary_raw = raw.get("summary")
+        if summary_raw is None:
+            summary = "umiera z powodu starosci"
+        elif not isinstance(summary_raw, str) or not summary_raw.strip() or len(summary_raw) > 400:
+            raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+        else:
+            summary = summary_raw
+        defaults: dict[str, int] = {
+            "ticks_per_day": TICKS_PER_DAY,
+            "adult_age_days": ADULT_AGE_YEARS * DAYS_PER_YEAR,
+            "elder_age_days": ELDER_AGE_YEARS * DAYS_PER_YEAR,
+        }
+        out: dict[str, Any] = {"summary": summary}
+        for name, default in defaults.items():
+            value = raw.get(name)
+            if value is None:
+                out[name] = default
+                continue
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise TurnRejected(ErrorCode.E_SCHEMA_TYPE)
+            out[name] = value
+        return out
 
     @staticmethod
     def _speak_params(raw: dict[str, Any]) -> dict[str, Any]:
@@ -981,6 +1084,10 @@ class Writer:
             params.update(self._arrive_params(turn, action))
         if action.kind == "transfer_gold":
             params.update(self._transfer_gold_params(turn, action))
+        # D98-D4: death params are validated here (before any query runs) so a bad/absent value
+        # is a typed refusal, never ParameterMissing or an invalid T28 binding.
+        if action.kind == "death":
+            params.update(self._death_params(turn, action.params))
         # D23-T2: only a SUCCESS closure asks the task template to enforce the settlement predicate.
         params.setdefault("requires_settled", False)
 
