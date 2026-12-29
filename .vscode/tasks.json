@@ -5,7 +5,7 @@
       "id": "featureWorktree",
       "type": "promptString",
       "description": "Feature worktree path (created with automation/workflow/worktree.sh <name>)",
-      "default": ".worktrees/d96a-demo-clock-theme"
+      "default": ".worktrees/d97-age-gender-stages"
     },
     {
       "id": "choreWorktree",
