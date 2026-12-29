@@ -352,21 +352,27 @@ merge.**
   `orchestrator/consistency.py` (`RULES`) and prove it with an integration test that a violating
   graph is reported (and a clean graph stays green). `AgentSeed.gender` rejects an unknown value
   and `birth_tick` rejects a bool at model validation (unit-tested).
-- **D97-D10 — architect V3 base pre-run (done 2026-12-29, before the loop started).** Base arm
-  `B_D97_base` run from a detached checkout of the branch base `19e4a8b` (`/tmp/d97-base`,
-  `PYTHONPATH=/tmp/d97-base/src`) against a freshly reset `neo4j` database, no implementer
-  running: `--arm B_D97_base --ticks 80 --seed 42 --s2 --system2-every 5 --batch-size 16 --pause
-  0 --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database
-  neo4j`. **Result:** `commit=19e4a8b…`, `dirty=false`, `reset_verified=true`, model
-  `deepseek-flash`, 80 ticks, `incomplete=false`, **degraded 3/105 turns = 2.86 %**
-  (`E_REF_UNKNOWN_AGENT` 3), `conflict_retry` 5, `usage`: 130 calls, prompt 734,079 / completion
-  108,340 / **total 842,419 tokens**, `wall_s` 340.83. Artefacts (base manifest at `19e4a8b`,
-  `summary.json`, `trace.jsonl`) are in `/tmp/d97-base/benchmarks/results/external/ab-armB-d97-base/`
-  — the **implementer copies them into the gate worktree's
-  `benchmarks/results/external/ab-armB-d97-base/`** (force-add `trace.jsonl`, per WORKFLOW) and
-  runs **only the post arm** (`B_D97` at the implementation commit, same params, on the isolated
-  `:7688` container, `dirty=false`, resolved model id) so the pair is base `19e4a8b` vs post.
-  Nobody else touches the arm DBs while an arm runs (D95-D4 collision lesson).
+- **D97-D10 — architect V3 base pre-run (done 2026-12-29, before the loop started; two runs
+  disclosed).** Base arm `B_D97_base` run from a detached checkout of the branch base `19e4a8b`
+  (`PYTHONPATH=<checkout>/src`) against a freshly reset `neo4j` database, no implementer running:
+  `--arm B_D97_base --ticks 80 --seed 42 --s2 --system2-every 5 --batch-size 16 --pause 0
+  --budget-tokens 12000000 --cognitive-budget 8 --capture-rejections --workers 1 --database
+  neo4j`. **Run 1:** `commit=19e4a8b…`, `dirty=false`, `reset_verified=true`, `incomplete=false`,
+  degraded **3/105 turns = 2.86 %** (`E_REF_UNKNOWN_AGENT` 3), `conflict_retry` 5, 130 calls,
+  842,419 tokens, `wall_s` 340.83 — **its artefacts were lost** when the architect removed the
+  checkout (they were gitignored inside it): recorded as a process slip. **Run 2 (the pair's base
+  arm):** same commit/params, 80 ticks completed, `dirty=false`, `reset_verified=true`,
+  `incomplete=false`, degraded **0/88 turns = 0.0 %**, `degraded_reasons {}` (recorded as a
+  zero), `conflict_retry` 2, 107 calls, prompt 603,281 / completion 96,923 / **total 700,204
+  tokens**, `wall_s` 308.86. The two runs differ (105 vs 88 turns, 3 vs 0 degraded): a single-seed,
+  single-provider pair is observability, not a distribution — the deterministic mechanism tests
+  remain the proof. **Surviving artefacts:** `/tmp/d97-base-arm/ab-armB-d97-base/{base-manifest.json,
+  summary.json,trace.jsonl}` (read-only for the implementer). The **implementer copies them into
+  the gate worktree's `benchmarks/results/external/ab-armB-d97-base/`** (force-add `trace.jsonl`,
+  per WORKFLOW) and runs **only the post arm** (`B_D97` at the implementation commit, same params,
+  on the isolated `:7688` container, `dirty=false`, resolved model id) so the pair is base
+  `19e4a8b` (run 2) vs post. Nobody else touches the arm DBs while an arm runs (D95-D4 collision
+  lesson).
 - **D97-D9 — out of scope.** Old-age death and memory (D98); courtship/partnership (D99);
   intimacy/conception (D100); pregnancy/birth/childhood rules incl. minor-action restrictions
   (D101); worksite founding (D102); observability fields, demo rendering, verification run
