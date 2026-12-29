@@ -20659,3 +20659,52 @@ and conception).
 
 ---
 
+---
+
+## cleanup-D99 acceptance and merge record (architect, cleanup Round cleanup-D99-R1 PASS)
+
+**Auditor verdict.** `AUDIT_REPORT.md` Round cleanup-D99-R1 (`Gate: cleanup-D99`), audited
+commit `4dbbd3e0e266ea350d7492c40d9f5fe03bd9caad`, branch tip
+`68f34f8d0b72358655993450a346921193850b8e` (adds only `AUDIT_REPORT.md`), `Verdict: PASS`,
+`Ready for merge: yes`, `Waiver: none`, benchmark-neutral (docs/register/archive only).
+
+**Cleanup scope.** Docs/register/archive-only: **TD-315** (courtship age gates use a fixed
+adult-age constant instead of threading the configurable clock), **TD-316**
+(`E_AGENT_DEAD`/`E_NOT_CO_LOCATED`/`E_NO_PROPOSAL` share the `courtship:ineligible` guard reason
+token), **TD-317** (unused `context_builder` re-exports `COURTSHIP_WINDOW_TICKS`/
+`PARTNER_MIN_AFFINITY`/`PARTNER_MIN_TRUST`), **TD-318** (consolidate `domain/trust.py` private
+handle/row helpers with `ContextBuilder` helpers), **TD-319** (dedupe the pending-proposal Cypher
+`EXISTS` block across `T29`/`T31`), **TD-320** (align `Writer._courtship_params` fallback
+summaries with `prompts_pl.EVENT_SUMMARY_TEMPLATES`), **TD-321** (trim D99 source-text static
+assertions), **TD-322** (align the missing-`KNOWS` refusal reason between validator and `T30`)
+registered as `candidate`; refs refreshed; cleanup-D98 review block moved verbatim into the
+archive. No `src/`, tests, benchmarks, examples, world, scenarios, migration or contract change.
+One `Verdict:` line (cleanup-D97 loop-parse lesson held).
+
+**Checks (auditor round).** `make audit` 0 fail, 0 warn, 12 info; docs-only diff reproduces;
+scope `check-role-scope.sh cleaner main` OK.
+
+**Human approval.** `approvals.mjs merge-approve` record `M-my866jw5-4e39` (`--gate cleanup-D99`),
+`--by human`, note: owner standing delegation 2026-12-27; `merge-gate.sh
+--require-human-approval chore/d99` → `OK`, rc=0.
+
+**Merge record (no post-merge audit).** Merge commit
+`68290d3ec79c5750a3c660c2beaf77679be5a5ab` (`--no-ff` of `chore/d99` into `main`).
+
+```text
+$ git rev-parse HEAD^{tree} chore/d99^{tree}
+# 7c85782425a3378cd526c4a0899ae7a9a70b049f == 7c85782425a3378cd526c4a0899ae7a9a70b049f (identical)
+$ git diff --name-status 4dbbd3e..68f34f8
+M	docs/engineering/AUDIT_REPORT.md  # branch delta (audit artefact only)
+$ make audit
+# audit: 0 fail, 0 warn, 12 info
+```
+
+**Push (VERIFIED).** `git push origin main`: `bedae91..68290d3`.
+
+**Post-merge.** `.worktrees/chore-d99` removed; branch `chore/d99` deleted; cleanup-D99 merged —
+**the Living world roadmap continues: fresh read-only `/survey-src`, architect V3 base pre-run
+(prompt-moving gate), then D100 (intimacy and conception) promoted.** Board: 145 closed gates.
+
+---
+
